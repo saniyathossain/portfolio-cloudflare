@@ -19,7 +19,7 @@ const LIST_LIVE_CLASS = "editorial-list--live";
 
 /** Freshest state, read by handlers/timers that outlive the render that created them. */
 interface LatestState {
-  filterKey: string;
+  selectedKey: string;
   isSearchMode: boolean;
   query: string;
 }
@@ -37,12 +37,14 @@ function useFilterSwap(
   isListLive: boolean,
 ) {
   const [filterKey, setFilterKey] = useState(config.tabs[0]?.key ?? "");
+  // The tab reacts at once; the list follows after its exit.
+  const [selectedKey, setSelectedKey] = useState(filterKey);
   const [filterAnimation, setFilterAnimation] = useState<FilterAnimation>("");
   const [listGeneration, setListGeneration] = useState(0);
   const exitTimer = useRef(0);
   const enterTimer = useRef(0);
   const isSwapPending = useRef(false);
-  latest.current.filterKey = filterKey;
+  latest.current.selectedKey = selectedKey;
 
   const settleEnter = (delayMs: number): void => {
     window.clearTimeout(enterTimer.current);
@@ -51,8 +53,8 @@ function useFilterSwap(
     }, delayMs);
   };
 
-  // Generation / live modifiers go through classList (not the className prop) so classes other scripts add to
-  // the list (the scroll-reveal `is-visible`) survive re-renders.
+  // Generation / live modifiers go through classList (not the className prop) so classes other scripts add to the list
+  // (the scroll-reveal `is-visible`) survive re-renders.
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -63,11 +65,14 @@ function useFilterSwap(
     list.classList.toggle(LIST_LIVE_CLASS, isListLive);
   }, [listGeneration, isListLive]);
 
-  // After a filter swap is committed to the DOM: re-seat the lens, cascade the new titles, reflow the panel.
+  useLayoutEffect(() => {
+    syncLens();
+  }, [selectedKey]);
+
+  // After a filter swap is committed to the DOM: cascade the new titles, reflow the panel.
   useLayoutEffect(() => {
     if (!isSwapPending.current) return;
     isSwapPending.current = false;
-    syncLens();
     const panel = document.getElementById(PANEL_ID);
     cascadeTitles(panel);
     if (!panel || prefersReducedMotion(config)) {
@@ -88,7 +93,8 @@ function useFilterSwap(
   );
 
   const setFilter = (key: string): void => {
-    if (key === latest.current.filterKey) return;
+    if (key === latest.current.selectedKey) return;
+    setSelectedKey(key);
     const swap = (): void => {
       isSwapPending.current = true;
       setFilterKey(key);
@@ -104,7 +110,7 @@ function useFilterSwap(
     exitTimer.current = window.setTimeout(swap, config.motionMs.exit);
   };
 
-  return { filterKey, filterAnimation, setFilter };
+  return { filterKey, selectedKey, filterAnimation, setFilter };
 }
 
 function useSearch(
@@ -191,11 +197,11 @@ export function useEditorial(articles: readonly Article[], config: EditorialConf
   const dockRef = useRef<HTMLDivElement>(null);
   const tablistRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const latest = useRef<LatestState>({ filterKey: "", isSearchMode: false, query: "" });
+  const latest = useRef<LatestState>({ selectedKey: "", isSearchMode: false, query: "" });
 
   const syncLens = (hoverIndex?: number): void => {
     const tabs = tablistRef.current;
-    if (tabs) syncTabLens(config, tabs, latest.current.isSearchMode, hoverIndex);
+    if (tabs) syncTabLens(tabs, latest.current.isSearchMode, hoverIndex);
   };
   const reflowPanel = (onSettled?: () => void): void => {
     reflowEditorialPanel(config, onSettled);

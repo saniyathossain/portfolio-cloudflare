@@ -1,17 +1,6 @@
-/**
- * Touch feedback: Liquid Glass press bloom on `.menu-btn`, and tap-to-zoom for the header clock face.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Touch feedback: Liquid Glass press bloom on `.menu-btn`, and tap-to-zoom for the header clock face. */
 
-/**
- * iOS 26 "Liquid Glass" touch feedback for .menu-btn (header Menu button + the overlay's Close button, same shared
- * control) — a soft blob blooms from the exact press point and springs back out on release (CSS: .menu-btn__ripple,
- * driven by --tx/--ty here). Pointer Events cover mouse/touch/pen in one listener; unconditional (not gated by
- * canEnhance) since touch is the primary target, not desktop hover.
- */
+/** Press bloom on .menu-btn, from the exact press point. */
 export function liquidTouch(): void {
   const setPosition = (element: HTMLElement, event: PointerEvent): void => {
     const rect = element.getBoundingClientRect();
@@ -41,20 +30,14 @@ export function liquidTouch(): void {
   });
 }
 
-/**
- * Touch devices have no :hover, so the clock's grow-on-hover never fires. Tapping the analog face toggles .is-zoomed
- * (the same enlarged state the CSS applies on desktop hover); tapping anywhere else closes it. Gated on the pointer that
- * actually fired, not a media query: a mouse pointerup is left to the CSS :hover path (so a desktop click never sticks
- * the zoom), while touch/pen taps toggle it. This is what makes the grow work on phones, where there is no :hover.
- */
+/** Tap toggles the clock's hover zoom. Checked per pointer event, so a mouse click never leaves it stuck. */
 export function clockTapZoom(): void {
   const face = document.querySelector<HTMLElement>(".clock-face");
   if (!face) return;
   const header = document.querySelector(".site-header");
   const setZoom = (on: boolean): void => {
     face.classList.toggle("is-zoomed", on);
-    // Flag the header too: on phones the enlarged face would overlap the brand mark to its left, so CSS fades the
-    // brand out while zoomed (see .site-header.clock-zoomed .brand-btn).
+    // CSS fades the brand mark out while the clock is zoomed over it.
     if (header) header.classList.toggle("clock-zoomed", on);
   };
   face.addEventListener("pointerup", (event) => {

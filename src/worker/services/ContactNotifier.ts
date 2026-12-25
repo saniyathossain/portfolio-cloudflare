@@ -34,7 +34,7 @@ export class EmailRoutingNotifier implements ContactNotifier {
         {
           event: "contact_email_failed",
           location: "EmailRoutingNotifier.notify",
-          reason: "email send failed; submission already stored",
+          reason: "email send failed",
         },
         error,
       );

@@ -30,7 +30,7 @@ describe("EnvironmentConfigResolver", () => {
       }),
     );
     expect(issues).toEqual([]);
-    expect(config.rateLimits.contact).toEqual({ limit: 7, windowSeconds: 120 });
+    expect(config.rateLimits.contact).toEqual({ limit: 7, windowSeconds: 120, store: "shared" });
     expect(config.limits.maxContactBodyBytes).toBe(4096);
     expect(config.adminList.maxLimit).toBe(25);
     expect(base.rateLimits.contact.limit).not.toBe(7);
@@ -80,11 +80,11 @@ describe("KvContactSubmissionRepository", () => {
         }),
     };
   }
-  const submission = (ts: string) => ({
+  const submission = (timestamp: string) => ({
     name: "A",
     email: "a@b.co",
     project: "p",
-    ts,
+    ts: timestamp,
     ip: "1.1.1.1",
     country: "BD",
     asn: undefined,
@@ -100,12 +100,39 @@ describe("KvContactSubmissionRepository", () => {
   });
 
   it("stores and returns newest first, skipping corrupt entries", async () => {
-    const kv = fakeKv();
-    const repository = new KvContactSubmissionRepository(kv, 60, logger);
+    const contactStore = fakeKv();
+    const repository = new KvContactSubmissionRepository(contactStore, 60, logger);
     await repository.save(submission("2026-01-01T00:00:00.000Z"));
     await repository.save(submission("2026-02-01T00:00:00.000Z"));
-    kv.data.set("contact:broken", "{not json");
+    contactStore.data.set("contact:broken", "{not json");
+    contactStore.data.set("contact:empty", "null");
     const recent = await repository.recent(10);
     expect(recent.map((item) => item.ts)).toEqual(["2026-02-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"]);
+  });
+
+  it("returns the newest ones when there are more than the limit, across KV pages", async () => {
+    const contactStore = fakeKv();
+    const repository = new KvContactSubmissionRepository(
+      {
+        ...contactStore,
+        list: ({ prefix, cursor }) => {
+          const names = [...contactStore.data.keys()].filter((key) => key.startsWith(prefix)).sort();
+          const start = Number(cursor ?? 0);
+          const isLast = start + 2 >= names.length;
+          return Promise.resolve({
+            keys: names.slice(start, start + 2).map((name) => ({ name })),
+            list_complete: isLast,
+            ...(isLast ? {} : { cursor: String(start + 2) }),
+          });
+        },
+      },
+      60,
+      logger,
+    );
+    for (const month of ["01", "02", "03", "04", "05"]) {
+      await repository.save(submission(`2026-${month}-01T00:00:00.000Z`));
+    }
+    const recent = await repository.recent(2);
+    expect(recent.map((item) => item.ts)).toEqual(["2026-05-01T00:00:00.000Z", "2026-04-01T00:00:00.000Z"]);
   });
 });

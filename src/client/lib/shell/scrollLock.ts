@@ -10,10 +10,6 @@ export function isScrollLocked(): boolean {
 /**
  * Locks page scroll by pinning the body with `position: fixed` + a negative `top` (plain `overflow: hidden` resets
  * scrollTop to 0 in Chromium) and restores the real scroll position on unlock.
- *
- * Ordering matters: scrollY MUST be captured before the scroll-lock classes go on (adding overflow:hidden zeroes it).
- * Redundant calls are ignored: closing the menu when it was never open would otherwise schedule a scrollTo(0, 0) that
- * races with the section scroll fired right after.
  */
 export function applyScrollLock(on: boolean): void {
   if (on === isLocked) return;
@@ -28,8 +24,8 @@ export function applyScrollLock(on: boolean): void {
     return;
   }
   document.body.style.top = "";
-  // A synchronous reflow so scrollTo below sees the recomputed document height (otherwise it clamps to 0). It must be
-  // synchronous: the menu -> modal hand-off re-locks shortly after and an rAF-deferred restore could lose that race.
+  // Forces layout so scrollTo sees the restored height. Must be synchronous: the menu to modal hand-off re-locks right
+  // after.
   forceReflow(document.body);
   // Explicit behavior:"instant" — html's `scroll-behavior: smooth` would otherwise animate the restore from 0.
   window.scrollTo({ top: scrollY, left: 0, behavior: "instant" });

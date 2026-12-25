@@ -1,25 +1,16 @@
-/**
- * Boot loader — registers the service worker and loads the page scripts in dependency order. No framework runtime
- * and no data fetch any more: content is server-rendered and the interactive parts are Preact islands (docs/aidlc/61).
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Boot loader — registers the service worker and loads the page scripts in dependency order. */
 import { prefersReducedMotion } from "../lib/browser/reducedMotion";
+import { logClientError, reasonOf } from "./lib/clientLog";
+import { setupIslandRecovery } from "./lib/islandRecovery";
+import { DEFERRED_SCRIPTS, EARLY_SCRIPTS, MOTION_SCRIPT, POINTER_SCRIPTS, VITALS_SCRIPT } from "./lib/pageScripts";
 
-const ASSET_V = "487ce326021b"; // stamped by scripts/set-asset-version.js on every ./build.sh — do not hand-edit
+const ASSET_V = "7674390d6985"; // stamped by scripts/set-asset-version.js on every ./build.sh — do not hand-edit
 const SERVICE_WORKER_URL = "/sw.js";
 const IDLE_TIMEOUT_MS = 3000;
 const RUM_META_NAME = "portfolio-rum";
 const IDLE_FALLBACK_DELAY_MS = 800;
 const reduced = prefersReducedMotion();
 const finePointer = window.matchMedia("(pointer: fine)").matches;
-
-/** Needed as soon as the page is interactive: the delegated click handlers and the page effects. */
-const EARLY_SCRIPTS = ["/assets/js/actions.min.js", "/assets/js/shell-effects.min.js"] as const;
-/** Scroll-reveal helpers, loaded right after. */
-const DEFERRED_SCRIPTS = ["/assets/js/reveal.min.js", "/assets/js/blur-reveal.min.js"] as const;
 
 // Tap-reveal brand pills on touch / no-hover (static force-open remains the reduced/no-JS fallback).
 if (!reduced && (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches)) {
@@ -46,15 +37,24 @@ function loadScript(source: string): Promise<void> {
   });
 }
 
-function registerServiceWorker(): void {
-  if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register(SERVICE_WORKER_URL).catch(() => undefined);
+function reportFailure(event: string, where: string) {
+  return (thrown: unknown): void => {
+    logClientError({ actor: "Boot", event, location: where, reason: reasonOf(thrown) });
+  };
 }
 
-/**
- * motion hand-rolls its own rAF-lerp spring for magnetic CTAs + hero tilt (no external library) — desktop /
- * fine-pointer only, so it no-ops and costs nothing on touch devices.
- */
+/** After `load`: its precache must not compete with the page for bandwidth. */
+function registerServiceWorker(): void {
+  if (!("serviceWorker" in navigator)) return;
+  const register = () => {
+    navigator.serviceWorker
+      .register(SERVICE_WORKER_URL)
+      .catch(reportFailure("service_worker_failed", SERVICE_WORKER_URL));
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
+}
+
 /** True when the build enabled real-user metrics (meta tag) and this visitor falls inside the sampling rate. */
 function isSampledForRum(): boolean {
   const content = document.querySelector(`meta[name="${RUM_META_NAME}"]`)?.getAttribute("content");
@@ -68,15 +68,15 @@ function isSampledForRum(): boolean {
 }
 
 async function loadIdleScripts(): Promise<void> {
-  const idleScripts = ["/assets/js/motion.min.js"];
-  if (isSampledForRum()) idleScripts.push("/assets/js/vitals.min.js");
-  if (finePointer && !reduced) idleScripts.push("/assets/js/liquid-hero.min.js", "/assets/js/aurora.min.js");
+  const idleScripts: string[] = [MOTION_SCRIPT];
+  if (isSampledForRum()) idleScripts.push(VITALS_SCRIPT);
+  if (finePointer && !reduced) idleScripts.push(...POINTER_SCRIPTS);
   await Promise.all(idleScripts.map(loadScript));
 }
 
 function scheduleIdle(): void {
   const run = () => {
-    loadIdleScripts().catch(() => undefined);
+    loadIdleScripts().catch(reportFailure("script_failed", "idle scripts"));
   };
   if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
   else setTimeout(run, IDLE_FALLBACK_DELAY_MS);
@@ -84,14 +84,15 @@ function scheduleIdle(): void {
 
 async function boot(): Promise<void> {
   registerServiceWorker();
-  await Promise.all(EARLY_SCRIPTS.map(loadScript));
-  await Promise.all(DEFERRED_SCRIPTS.map(loadScript));
+  // One missing bundle must not stop the others.
+  await Promise.all(EARLY_SCRIPTS.map(loadScript)).catch(reportFailure("script_failed", "early scripts"));
+  await Promise.all(DEFERRED_SCRIPTS.map(loadScript)).catch(reportFailure("script_failed", "deferred scripts"));
   scheduleIdle();
 }
 
-// A brand logo that fails to load (blocked by an extension, flaky network) must never show the browser's
-// broken-image glyph: swap it for the pill's monogram, the same fallback unknown brands use. Capture phase, because
-// `error` does not bubble; delegated, so pills mounted later (accordion bodies) are covered too.
+setupIslandRecovery();
+
+// A logo that fails to load becomes the pill's monogram, never a broken image.
 document.addEventListener(
   "error",
   (event) => {

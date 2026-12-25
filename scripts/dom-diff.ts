@@ -1,11 +1,18 @@
 /**
- * Normalises the DOM under SELECTOR on two URLs and writes `<OUT>.before.txt` / `<OUT>.after.txt`; prints IDENTICAL
- * or DIFFERENT. CLICK is a `|`-separated list of selectors clicked in order before capturing.
- *   A=http://127.0.0.1:8802/ B=http://127.0.0.1:8803/ SELECTOR=main OUT=/tmp/diff [CLICK=".exp-row"] [ALLOW_MOTION=1] node scripts/dom-diff.ts
+ * Normalises the DOM under SELECTOR on two URLs and writes `<OUT>.before.txt` / `<OUT>.after.txt`; prints IDENTICAL or
+ * DIFFERENT.
+ * A=http://127.0.0.1:8802/ B=http://127.0.0.1:8803/ SELECTOR=main OUT=/tmp/diff [CLICK=".exp-row"] [ALLOW_MOTION=1] node scripts/dom-diff.ts
  */
 import { writeFileSync } from "node:fs";
 import type { Browser } from "puppeteer-core";
-import { centerAndClickHandle, launchBrowser, READY_SELECTOR, READY_TIMEOUT_MS, requireEnv, sleep } from "./lib/browser.ts";
+import {
+  centerAndClickHandle,
+  launchBrowser,
+  READY_SELECTOR,
+  READY_TIMEOUT_MS,
+  requireEnv,
+  sleep,
+} from "./lib/browser.ts";
 
 const URL_BEFORE = requireEnv("A");
 const URL_AFTER = requireEnv("B");
@@ -73,7 +80,10 @@ async function normalized(browser: Browser, url: string): Promise<string> {
         const element = node as Element;
         const attributes = [...element.attributes]
           .sort((left, right) => left.name.localeCompare(right.name))
-          .map((attribute) => `${attribute.name}="${attribute.value.length > valueLimit ? `${attribute.value.slice(0, valueLimit)}…` : attribute.value}"`)
+          .map(
+            (attribute) =>
+              `${attribute.name}="${attribute.value.length > valueLimit ? `${attribute.value.slice(0, valueLimit)}…` : attribute.value}"`,
+          )
           .join(" ");
         lines.push(`${"  ".repeat(depth)}<${element.tagName.toLowerCase()}${attributes ? ` ${attributes}` : ""}>`);
         node.childNodes.forEach((child) => {

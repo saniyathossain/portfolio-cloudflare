@@ -1,10 +1,6 @@
 {
   "$comment": "Edge security policy for the Worker (docs/aidlc/57). Thresholds, blocked probe paths and field limits live here, never as literals in src/worker. Validated by src/schemas/securitySchema.ts. blockedPathPatterns are matched against the lower-cased path.",
-  "allowedMethods": [
-    "GET",
-    "HEAD",
-    "OPTIONS"
-  ],
+  "allowedMethods": ["GET", "HEAD", "OPTIONS"],
   "limits": {
     "maxUrlLength": 2048,
     "maxContactBodyBytes": 16384,
@@ -21,21 +17,59 @@
     "\\.(php[0-9]?|asp|aspx|jsp|cgi|env|bak|sql|swp|ini|log|git|svn|ds_store)$"
   ],
   "rateLimits": {
+    "site": {
+      "limit": 300,
+      "windowSeconds": 60,
+      "store": "memory"
+    },
+    "api": {
+      "limit": 60,
+      "windowSeconds": 60,
+      "store": "memory"
+    },
     "contact": {
       "limit": 3,
-      "windowSeconds": 600
+      "windowSeconds": 600,
+      "store": "shared"
     },
     "adminAuthFailure": {
       "limit": 5,
-      "windowSeconds": 900
+      "windowSeconds": 900,
+      "store": "shared"
     },
     "cspReport": {
       "limit": 20,
-      "windowSeconds": 60
+      "windowSeconds": 60,
+      "store": "memory"
     },
     "vitals": {
       "limit": 20,
-      "windowSeconds": 60
+      "windowSeconds": 60,
+      "store": "memory"
+    }
+  },
+  "abuseProtection": {
+    "enabled": true,
+    "strikeLimit": 10,
+    "strikeWindowSeconds": 300,
+    "banSeconds": 900,
+    "maxBanSeconds": 86400,
+    "ipv6PrefixGroups": 4,
+    "maxTrackedClients": 5000,
+    "strikes": {
+      "scanner_probe": 2,
+      "path_traversal": 2,
+      "control_characters": 1,
+      "bad_encoding": 1,
+      "method_blocked": 1,
+      "url_too_long": 1,
+      "cross_origin_post_blocked": 2,
+      "oversized_body_blocked": 2,
+      "honeypot_triggered": 3,
+      "captcha_failed": 1,
+      "rate_limit_exceeded": 2,
+      "admin_auth_failed": 1,
+      "preview_token_rejected": 2
     }
   },
   "contactRetentionSeconds": 31536000,

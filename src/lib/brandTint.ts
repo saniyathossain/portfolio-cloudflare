@@ -28,9 +28,8 @@ function tuneSaturationAndLightness(
 }
 
 /**
- * Pill tints need more mid-light chroma than raw logo hexes (many marks are near-black or neon-yellow):
- * lift/dampen in HSL, then nudge toward the site's warm beige + sea-teal + Tahoe violet.
- * Every threshold and anchor colour comes from ui.json → brandTint.
+ * Pill tints need more mid-light chroma than raw logo hexes (many marks are near-black or neon-yellow): lift/dampen in
+ * HSL, then nudge toward the site's warm beige + sea-teal + Tahoe violet.
  */
 export function deriveUiTint(logoHex: string, config: BrandTintConfig): string {
   const logoRgb = hexToRgb(logoHex);

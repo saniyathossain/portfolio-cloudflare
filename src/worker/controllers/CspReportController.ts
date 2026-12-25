@@ -1,3 +1,4 @@
+import { SecurityEventName } from "../../enums/SecurityEventName";
 import { ApiErrorCode } from "../../enums/ApiErrorCode";
 import { HttpStatus } from "../../enums/HttpStatus";
 import { SecuritySeverity } from "../../enums/SecuritySeverity";
@@ -6,7 +7,7 @@ import { describeRequestMeta } from "../http/apiAccessLog";
 import { jsonResponse } from "../http/jsonResponse";
 import { readBoundedText } from "../http/readBoundedText";
 import type { Logger } from "../logging/Logger";
-import { createRateLimiter } from "../security/rateLimiter";
+import { createRateLimiter, type MemoryCounters } from "../security/rateLimiter";
 import { logSecurityEvent } from "../security/securityEvents";
 import type { ClientProfileService } from "../services/ClientProfileService";
 import type { WorkerEnvironment } from "../types/WorkerEnvironment";
@@ -28,15 +29,11 @@ function text(fields: ReportFields, ...keys: string[]): string {
   return "";
 }
 
-/**
- * CSP violation sink (`report-uri`). A burst of violations from one page usually means injected script — an XSS
- * attempt or a compromised dependency — so each is logged with the blocked URI and directive. Capped in size and
- * rate, answered 204, never stored in full.
- */
+/** CSP violation sink (`report-uri`). Capped in size and rate, answered 204, never stored in full. */
 export class CspReportController {
   constructor(
     private readonly clientProfiles: ClientProfileService,
-    private readonly memoryCounters: Map<string, number>,
+    private readonly memoryCounters: MemoryCounters,
   ) {}
 
   async handle(
@@ -45,16 +42,17 @@ export class CspReportController {
     logger: Logger,
     config: SecurityConfig,
   ): Promise<Response> {
-    if (request.method !== "POST")
-      {return jsonResponse({ error: ApiErrorCode.MethodNotAllowed }, HttpStatus.MethodNotAllowed, { Allow: "POST" });}
+    if (request.method !== "POST") {
+      return jsonResponse({ error: ApiErrorCode.MethodNotAllowed }, HttpStatus.MethodNotAllowed, { Allow: "POST" });
+    }
 
     const reportLogger = logger.forActor("CspReportController");
     const meta = describeRequestMeta(request, this.clientProfiles);
-    const decision = await createRateLimiter(environment, this.memoryCounters).consume(
-      "csp-report",
-      meta.ip,
-      config.rateLimits.cspReport,
-    );
+    const decision = await createRateLimiter(
+      environment,
+      this.memoryCounters,
+      config.abuseProtection.ipv6PrefixGroups,
+    ).consume("csp-report", meta.ip, config.rateLimits.cspReport);
     if (!decision.allowed) return new Response(null, { status: HttpStatus.NoContent });
 
     const rawBody = await readBoundedText(request, config.limits.maxCspReportBytes);
@@ -69,7 +67,7 @@ export class CspReportController {
     }
 
     logSecurityEvent(reportLogger, request, {
-      event: "csp_violation",
+      event: SecurityEventName.CspViolation,
       severity: SecuritySeverity.Medium,
       reason: (text(report, "violated-directive", "effectiveDirective") || "unknown directive").slice(
         0,

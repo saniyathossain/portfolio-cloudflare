@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 /**
- * CSS minifier + bundler: tailwind.css + styles.css (source) → styles.min.css
- * (served). tailwind.css is folded in first (same cascade order as the old two-<link> setup, so
- * styles.css rules still win on specificity ties) — one stylesheet request instead of two.
- * Also: critical.css → critical.min.css (inlined by sync-head.ts); layout drift between the two is checked by
- * scripts/critical-parity-check.ts.
- * Minified with esbuild's CSS printer (no lowering), so calc(), color-mix(), nesting and data URIs stay valid.
+ * Bundles tailwind.css + styles.css into styles.min.css, and critical.css into critical.min.css (inlined by
+ * sync-head.ts).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,18 +21,10 @@ function percentSmaller(before: number, after: number): number {
   return Math.round((1 - after / before) * 100);
 }
 
-/**
- * Real CSS minification by esbuild (parse → print), the same tool that bundles the client scripts. `target: "esnext"` means
- * nothing is lowered: modern syntax (nesting, `@layer`, `color-mix`, `corner-shape`) reaches the browser as written, only
- * shortened. The old whitespace-only pass left ~3–6 KiB that PageSpeed's "Minify CSS" audit flagged.
- */
+/** `target: "esnext"`: nothing is lowered, modern syntax reaches the browser as written. */
 function minifyCss(css: string): string {
   return `${transformSync(css, { loader: "css", minify: true, target: "esnext", legalComments: "none" }).code.trim()}\n`;
 }
-
-// The old "containment" probe check lived here: it compared formatted critical.css to the minified bundle by text, so it
-// raised false positives (Tailwind's `.shell`, `:root`) and missed real drift (a rule that exists in both files with
-// different declarations). `scripts/critical-parity-check.ts` replaces it by measuring the rendered layout instead.
 
 const stylesSource = readFileSync(STYLES_SOURCE, "utf8");
 const tailwindSource = existsSync(TAILWIND_SOURCE) ? readFileSync(TAILWIND_SOURCE, "utf8") : "";
@@ -51,9 +39,7 @@ logDone(
 
 if (existsSync(CRITICAL_SOURCE)) {
   const criticalSource = readFileSync(CRITICAL_SOURCE, "utf8");
-  // The whole compiled Tailwind output (reset + components + the utilities the markup uses) goes in first: it is only ~20 KB and
-  // the markup is full of utility classes, so without it the first paint lays out with UA margins and default line-heights and the
-  // page reflows when styles.min.css lands (CLS). Order matches the full bundle: tailwind, then critical.css overrides.
+  // Tailwind goes in first, as in the full bundle: without it the first paint reflows when styles.min.css lands (CLS).
   const criticalMinified = minifyCss(`${tailwindSource}\n${criticalSource}\n${readIfPresent(BRANDS_CRITICAL_SOURCE)}`);
   writeFileSync(CRITICAL_OUTPUT, criticalMinified);
   logDone(

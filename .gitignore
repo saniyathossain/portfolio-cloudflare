@@ -92,6 +92,13 @@ service-account*.json
 .cursor/work/
 .impeccable/hook.cache.json
 .impeccable/hook.pending.json
+# Output folders the imported skills write next to the code (docs/aidlc/74)
+.unslop/
+.diagram-design/
+.security-audit/
+.playwright-mcp/
+graphify-out/
+_bmad-output/
 
 # ── Legacy dc-runtime site (archived, local only) ───────────────────────────────────
 /legacy/

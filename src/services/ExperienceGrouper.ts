@@ -8,24 +8,24 @@ export function cleanRoleTitle(role: string): string {
   return role.replace(/\s*[—–-]?\s*\((Contract|Permanent)\)\s*/gi, "").trim();
 }
 
-function employmentOf(experience: Experience, ui: UiConfig): Employment {
-  const view = ui.employmentTypes[experience.employmentType];
+function employmentOf(experience: Experience, uiConfig: UiConfig): Employment {
+  const view = uiConfig.employmentTypes[experience.employmentType];
   return { type: experience.employmentType, label: view.label, icon: view.icon };
 }
 
-export function toRoleView(experience: Experience, ui: UiConfig): RoleView {
+export function toRoleView(experience: Experience, uiConfig: UiConfig): RoleView {
   return {
     ...experience,
     roleDisplay: cleanRoleTitle(experience.role),
-    employment: employmentOf(experience, ui),
+    employment: employmentOf(experience, uiConfig),
   };
 }
 
-function groupRolesByCompany(experiences: readonly Experience[], ui: UiConfig): Map<string, RoleView[]> {
+function groupRolesByCompany(experiences: readonly Experience[], uiConfig: UiConfig): Map<string, RoleView[]> {
   const rolesByCompany = new Map<string, RoleView[]>();
   for (const experience of experiences) {
     const roles = rolesByCompany.get(experience.companySlug) ?? [];
-    roles.push(toRoleView(experience, ui));
+    roles.push(toRoleView(experience, uiConfig));
     rolesByCompany.set(experience.companySlug, roles);
   }
   return rolesByCompany;
@@ -33,10 +33,10 @@ function groupRolesByCompany(experiences: readonly Experience[], ui: UiConfig): 
 
 export function groupExperiencesByCompany(
   portfolio: Pick<Portfolio, "experiences" | "companies">,
-  ui: UiConfig,
+  uiConfig: UiConfig,
   now: Date,
 ): ExperienceGroup[] {
-  const rolesByCompany = groupRolesByCompany(portfolio.experiences, ui);
+  const rolesByCompany = groupRolesByCompany(portfolio.experiences, uiConfig);
   return [...rolesByCompany].map(([slug, roles]) => {
     const company = portfolio.companies[slug];
     return {

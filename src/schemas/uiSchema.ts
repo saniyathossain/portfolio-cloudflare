@@ -69,7 +69,7 @@ export const uiSchema = z.strictObject({
     reducedMotionQuery: nonEmptyString,
     chevronIcon: z.strictObject({ name: nonEmptyString, classes: nonEmptyString }),
   }),
-  /** Experience accordion (src/islands/ExperienceAccordion.tsx): height-transition timings and easings. */
+  /** Experience accordion (src/lib/browser/experienceAccordion.ts): height-transition timings and easings. */
   experienceAccordion: z.strictObject({
     openMs: z.number().int().min(0),
     closeMs: z.number().int().min(0),
@@ -96,6 +96,12 @@ export const uiSchema = z.strictObject({
     modalResetMs: z.number().int().min(0),
     /** Max life of the liquid-warp pulse during a nav scroll (scrollend fallback). */
     liquidWarpMs: z.number().int().min(1),
+    /** Corrects a section jump after content-visibility has given the skipped sections their real height. */
+    scrollSettle: z.object({
+      pollMs: z.number().int().positive(),
+      tolerancePx: z.number().nonnegative(),
+      maxCorrections: z.number().int().positive(),
+    }),
     /** Gap (px) kept above a section when scrolling to it. */
     scrollOffsetPx: z.number().int().min(0),
     navOverlay: z.strictObject({
@@ -122,17 +128,20 @@ export const uiSchema = z.strictObject({
   editorial: z.strictObject({
     /** Motion timings (ms) of the Editorial dock, filter swap and tab-count tickers. */
     motionMs: z.strictObject({
-      lensTravel: z.number().int().min(1),
+      reflow: z.number().int().min(1),
       exit: z.number().int().min(1),
       enter: z.number().int().min(1),
       reducedEnter: z.number().int().min(1),
       countUp: z.number().int().min(1),
       dockUnlock: z.number().int().min(1),
     }),
-    tilt: z.strictObject({ maxDeg: z.number().positive(), stiffness: unitInterval, settleThreshold: z.number().positive() }),
+    tilt: z.strictObject({
+      maxDeg: z.number().positive(),
+      stiffness: unitInterval,
+      settleThreshold: z.number().positive(),
+    }),
     settleMarginMs: z.number().int().min(0),
     reflowTolerancePx: z.number().min(0),
-    lensTravelThresholdPx: z.number().min(0),
     countRevealThreshold: unitInterval,
     fallbackEase: nonEmptyString,
     reducedMotionQuery: nonEmptyString,

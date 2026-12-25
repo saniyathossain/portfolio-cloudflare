@@ -1,19 +1,7 @@
-/**
- * Scroll reveals + word split + stats count-up.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Scroll reveals + word split + stats count-up. */
 import { prefersReducedMotion } from "../lib/browser/reducedMotion";
-
-export {};
-
-declare global {
-  interface Window {
-    __portfolioReady?: boolean;
-  }
-}
+import { onPortfolioReady } from "./lib/pageReady";
+import { createSeenOnceObserver } from "./lib/seenOnce";
 
 const reduced = prefersReducedMotion();
 
@@ -37,17 +25,12 @@ function intAttribute(element: Element, name: string, fallback: string): number 
   return parseInt(attributeText(element, name, fallback), 10);
 }
 
-// Count-up curve: standard easeOutCubic for the first 90% of progress, then a small overshoot in
-// the last 10% — the number ticks slightly past its target and settles back, like a spring-driven
-// counter, instead of stopping flat. Subtle by design (a small UI detail, not a hero animation):
-// peaks ~2.5% past 1 before easing back to exactly 1 at t=1, so the final displayed value is always
-// correct. Reduced-motion never calls this — initCountUp() writes the final value instantly instead.
+// easeOutCubic for the first 90%, then a small overshoot that settles.
 function easeOutCubicOvershoot(progress: number): number {
   const cubicOut = (value: number): number => 1 - Math.pow(1 - value, 3);
   if (progress < OVERSHOOT_START) return cubicOut(progress / OVERSHOOT_START);
   const tail = (progress - OVERSHOOT_START) / (1 - OVERSHOOT_START); // 0..1 across the last 10%
-  // sin(tail*PI) is 0 at both ends and peaks at tail=0.5, so this returns exactly 1 at t=0.9 and
-  // t=1 (final value always lands exact), bumping ~2.5% past 1 in between.
+  // Exactly 1 at t=0.9 and t=1, about 2.5% above in between.
   return 1 + OVERSHOOT_AMPLITUDE * Math.sin(tail * Math.PI);
 }
 
@@ -58,20 +41,10 @@ function afterTwoFrames(callback: () => void): void {
   });
 }
 
-// Shared across initReveals/initStagger and the late-mount watcher below: Alpine's x-for sections
-// (services/experience/skills/stats/education) don't exist in the DOM yet when boot() first runs —
-// they're created moments later once portfolioDataReady resolves and Alpine finishes its init walk.
-// A single querySelectorAll pass here would permanently miss them (still carrying the CSS
-// opacity:0 default, no observer ever attached) on any device slow enough that Alpine's walk
-// outlasts the loader's fixed timer. boot()'s late-mount MutationObserver (below) re-runs
-// these same observe-functions for anything Alpine mounts after this first pass.
+// Shared with the late-mount watcher, for elements that are not in the DOM yet.
 let revealObserver: IntersectionObserver | null = null;
 
-// Read-only: is `element` already inside the viewport right now? No style writes here — kept separate
-// from applyRevealVisible() below so a batch of elements can all be READ before any of them WRITE
-// (see initReveals()). Interleaving read(el1)/write(el1)/read(el2)/write(el2)/... across many
-// elements in the same frame forces a synchronous layout recalc on every read — confirmed as the
-// top `forced-reflow-insight` contributor in a live Lighthouse trace before this fix.
+// Read-only: is `element` already inside the viewport right now?
 function isAlreadyVisible(element: Element): boolean {
   if (reduced || element.classList.contains("is-visible")) return false;
   const rect = element.getBoundingClientRect();
@@ -87,30 +60,18 @@ function applyRevealDelay(element: HTMLElement): void {
   if (delay) element.style.transitionDelay = `${delay}ms`;
 }
 
-// Write-only counterpart to isAlreadyVisible() — call only after every element in the batch has
-// already been read, so no write in this pass can invalidate another element's pending read.
+// Write phase: call only after every element in the batch was read.
 function applyRevealVisible(element: HTMLElement): void {
   applyRevealDelay(element);
   element.classList.add("is-visible");
   revealObserver?.unobserve(element);
 }
 
-function createRevealObserver(): IntersectionObserver {
-  const observer: IntersectionObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
-        const target = entry.target;
-        applyRevealDelay(target);
-        afterTwoFrames(() => {
-          target.classList.add("is-visible");
-        });
-        observer.unobserve(target);
-      }
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
-  );
-  return observer;
+function revealOnSeen(element: HTMLElement): void {
+  applyRevealDelay(element);
+  afterTwoFrames(() => {
+    element.classList.add("is-visible");
+  });
 }
 
 function observeReveal(element: HTMLElement): void {
@@ -118,17 +79,11 @@ function observeReveal(element: HTMLElement): void {
     element.classList.add("is-visible");
     return;
   }
-  revealObserver ??= createRevealObserver();
+  revealObserver ??= createSeenOnceObserver(revealOnSeen, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
   revealObserver.observe(element);
 }
 
-// Late-mount path (initLateMountWatcher, below). A single MutationObserver callback frequently
-// reports MANY newly-added [data-reveal] nodes at once — Alpine's x-for loops (services,
-// experience, skills, stats, education) land in the same batch when Alpine finishes its reactive
-// walk. Each element used to schedule its own independent double-rAF read+write, which recreates
-// the interleaved-read/write forced-reflow pattern initReveals() was already fixed for. Queue
-// late-mounted elements and flush them through the same shared batched read-phase-then-write-phase
-// pass instead of one-off per-element checks.
+// Late elements are queued, then read in one pass and written in the next, to avoid forced reflows.
 let lateMountQueue: HTMLElement[] = [];
 let lateMountFrame = 0;
 
@@ -158,12 +113,7 @@ function initReveals(): void {
   const elements = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
   elements.forEach(observeReveal);
   if (reduced || !elements.length) return;
-  // Eager visibility check only needs to run for elements that could plausibly sit inside the
-  // viewport at scroll position 0 — #home/#about are the only sections that ever render above the
-  // fold at initial load, no matter the viewport height. Elements below that are always off-screen
-  // at boot and are handled correctly by observeReveal()'s IntersectionObserver, whose initial
-  // callback is computed as part of the browser's own rendering pipeline instead of forcing a
-  // synchronous layout. Narrowing this eager sweep cut its forced-reflow cost roughly in half.
+  // Only #home and #about can be on screen at scroll position 0.
   const eager = elements.filter((element) => element.closest("#home, #about"));
   afterTwoFrames(() => {
     revealVisibleBatch(eager);
@@ -175,7 +125,9 @@ function revealStaggerRow(row: HTMLElement): void {
   const step = intAttribute(row, "data-stagger-step", String(DEFAULT_STAGGER_STEP_MS));
   const base = intAttribute(row, "data-stagger-base", String(DEFAULT_STAGGER_BASE_MS));
   Array.from(kids).forEach((kid, index) => {
-    if (kid instanceof HTMLElement || kid instanceof SVGElement) kid.style.setProperty("--reveal-delay", `${base + index * step}ms`);
+    if (kid instanceof HTMLElement || kid instanceof SVGElement) {
+      kid.style.setProperty("--reveal-delay", `${base + index * step}ms`);
+    }
   });
   afterTwoFrames(() => {
     row.classList.add("is-visible");
@@ -184,26 +136,12 @@ function revealStaggerRow(row: HTMLElement): void {
 
 let staggerObserver: IntersectionObserver | null = null;
 
-function createStaggerObserver(): IntersectionObserver {
-  const observer: IntersectionObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
-        revealStaggerRow(entry.target);
-        observer.unobserve(entry.target);
-      }
-    },
-    { threshold: 0.08, rootMargin: "0px 0px -4% 0px" },
-  );
-  return observer;
-}
-
 function observeStagger(row: HTMLElement): void {
   if (reduced) {
     row.classList.add("is-visible");
     return;
   }
-  staggerObserver ??= createStaggerObserver();
+  staggerObserver ??= createSeenOnceObserver(revealStaggerRow, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
   staggerObserver.observe(row);
 }
 
@@ -231,16 +169,7 @@ function initCountUp(): void {
     });
     return;
   }
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
-        runCountUp(entry.target);
-        observer.unobserve(entry.target);
-      }
-    },
-    { threshold: 0.3 },
-  );
+  const observer = createSeenOnceObserver(runCountUp, { threshold: 0.3 });
   elements.forEach((element) => {
     observer.observe(element);
   });
@@ -281,10 +210,7 @@ function observeLateMountedNode(node: Node): void {
   node.querySelectorAll<HTMLElement>("[data-stagger]").forEach(observeStagger);
 }
 
-// Watches for [data-reveal]/[data-stagger] elements mounted after the first pass (Alpine's x-for
-// sections land here on a slow device/network — see the comment above observeReveal). One shared
-// observer for the whole document: DOM mutations are infrequent post-load, so this is not a
-// per-frame cost, just a safety net for late arrivals.
+// Safety net for elements that arrive after load.
 function initLateMountWatcher(): void {
   if (reduced || !("MutationObserver" in window)) return;
   const observer = new MutationObserver((mutations) => {
@@ -300,9 +226,7 @@ function boot(): void {
   initScrollProgress();
   initLateMountWatcher();
   applyAdaptiveGrid();
-  // rAF-coalesced: writes documentElement's own font-size, which cascades a size recalc through
-  // every rem-based rule in the document — a resize-drag must collapse to one write per frame,
-  // not one per event.
+  // One write per frame: changing the root font size recalculates every rem.
   let gridFrame = 0;
   window.addEventListener("resize", () => {
     if (gridFrame) return;
@@ -313,5 +237,4 @@ function boot(): void {
   });
 }
 
-window.addEventListener("portfolio-ready", boot);
-if (window.__portfolioReady) boot();
+onPortfolioReady(boot);

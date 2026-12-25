@@ -131,8 +131,8 @@ one-line plain-text body rather than throwing if even they cannot be fetched.
 - **ESLint (flat config) + `typescript-eslint` strict-type-checked + `eslint-plugin-astro` + `eslint-plugin-react-hooks`**,
   **Prettier** (+ `prettier-plugin-astro`) for formatting; `astro check` + `tsc --noEmit` in CI. Scope: `src/`,
   `scripts/`, `tests/` (legacy `public/assets/js/*.js` is exempt until ported).
-- Rules that matter here: `id-length` (min 2, no exceptions except `_`), `@typescript-eslint/naming-convention`,
-  `no-explicit-any`, `consistent-type-imports`, `no-nested-ternary`, `max-depth` 3, `complexity` ≤ 10, `no-shadow`,
+- Rules that matter here: `id-length` (min 3; `_`, `id`, `ip`, `os`, `to`, `on` allowed), `@typescript-eslint/naming-convention`,
+  `no-explicit-any`, `consistent-type-imports`, `no-nested-ternary`, `max-depth` 2, `max-lines-per-function` 80, `no-else-return`, `complexity` ≤ 10, `no-shadow`,
   `prefer-template` (doc 48 rule 1), `curly`, `eqeqeq`, `import/no-cycle`, `no-restricted-imports` to enforce the
   layer direction in §3.
 - Scripts: `npm run lint`, `npm run format:check`, `npm run typecheck` — all green before any commit proposal.

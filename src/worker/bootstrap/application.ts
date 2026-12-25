@@ -9,6 +9,8 @@ import { SummarizeVitalsAction } from "../actions/SummarizeVitalsAction";
 import { ContactController } from "../controllers/ContactController";
 import { CspReportController } from "../controllers/CspReportController";
 import { VitalsController } from "../controllers/VitalsController";
+import { TrafficGate } from "../security/TrafficGate";
+import { BoundedMap } from "../support/BoundedMap";
 import { StaticSiteResponder } from "../http/StaticSiteResponder";
 import { KvContactSubmissionRepository } from "../repositories/ContactSubmissionRepository";
 import { EmailRoutingNotifier } from "../services/ContactNotifier";
@@ -22,13 +24,13 @@ export const loggingConfig = loggingConfigJson as unknown as LoggingConfig;
 const vitalsConfig = vitalsConfigJson as unknown as VitalsConfig;
 
 /**
- * Composition root for the whole Worker (the Laravel "service provider"): builds every collaborator once per isolate
- * and wires them into the request pipeline. `src/index.ts` stays a three-line adapter.
+ * Composition root for the whole Worker (the Laravel "service provider"): builds every collaborator once per isolate and
+ * wires them into the request pipeline.
  */
 function createWorkerApplication(): WorkerApplication {
   const { clientProfiles } = securityServices;
   // Isolate-local counters, used when neither the rate-limit binding nor KV is available.
-  const memoryCounters = new Map<string, number>();
+  const memoryCounters = new BoundedMap<number>(securityServices.baseConfig.abuseProtection.maxTrackedClients);
   const submit = new SubmitContactAction({
     clientProfiles,
     turnstile: new TurnstileVerifier(),
@@ -40,6 +42,7 @@ function createWorkerApplication(): WorkerApplication {
   });
   return new WorkerApplication({
     security: securityServices,
+    trafficGate: new TrafficGate(securityServices.abuseShield),
     contact: new ContactController({
       submit,
       list: new ListContactSubmissionsAction({ clientProfiles }),

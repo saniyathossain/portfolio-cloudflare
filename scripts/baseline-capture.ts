@@ -1,6 +1,6 @@
 /**
  * Captures full-page, per-section and interaction-state screenshots at four widths.
- *   BASE=http://127.0.0.1:8802/ OUT=/tmp/shots node scripts/baseline-capture.ts
+ * BASE=http://127.0.0.1:8802/ OUT=/tmp/shots node scripts/baseline-capture.ts
  */
 import type { ElementHandle, Page } from "puppeteer-core";
 import { centerAndClickHandle, launchBrowser, READY_SELECTOR, requireEnv, sleep } from "./lib/browser.ts";
@@ -32,7 +32,11 @@ const log: string[] = [];
 
 async function freshPage(width: number): Promise<FreshPage> {
   const page = await browser.newPage();
-  await page.setViewport({ width, height: width < MOBILE_BREAKPOINT_PX ? MOBILE_HEIGHT_PX : DESKTOP_HEIGHT_PX, deviceScaleFactor: 1 });
+  await page.setViewport({
+    width,
+    height: width < MOBILE_BREAKPOINT_PX ? MOBILE_HEIGHT_PX : DESKTOP_HEIGHT_PX,
+    deviceScaleFactor: 1,
+  });
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());

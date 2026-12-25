@@ -1,7 +1,7 @@
 /**
- * Quick, repeatable load-performance probe (a fast proxy for Lighthouse): CPU 4x slowdown + slow-4G-like
- * network, N cold loads, medians of FCP/LCP/script/layout time. Use it to compare two builds served the same way.
- *   URLS="legacy=http://127.0.0.1:8801/,new=http://127.0.0.1:8803/" RUNS=5 node scripts/perf-probe.ts
+ * Quick, repeatable load-performance probe (a fast proxy for Lighthouse): CPU 4x slowdown + slow-4G-like network, N cold
+ * loads, medians of FCP/LCP/script/layout time.
+ * URLS="legacy=http://127.0.0.1:8801/,new=http://127.0.0.1:8803/" RUNS=5 node scripts/perf-probe.ts
  */
 import type { Browser } from "puppeteer-core";
 import { launchBrowser, sleep } from "./lib/browser.ts";
@@ -38,7 +38,8 @@ const targets: Target[] = (process.env["URLS"] ?? "").split(",").map((entry) => 
   return [name, url];
 });
 
-const median = (values: number[]): number => [...values].sort((first, second) => first - second)[Math.floor(values.length / 2)] ?? Number.NaN;
+const median = (values: number[]): number =>
+  [...values].sort((first, second) => first - second)[Math.floor(values.length / 2)] ?? Number.NaN;
 
 async function measureOnce(browser: Browser, url: string): Promise<Sample> {
   const context = await browser.createBrowserContext();
@@ -66,7 +67,9 @@ async function measureOnce(browser: Browser, url: string): Promise<Sample> {
   });
   await page.goto(url, { waitUntil: "load" });
   await sleep(SETTLE_AFTER_LOAD_MS);
-  const metrics = Object.fromEntries((await client.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+  const metrics = Object.fromEntries(
+    (await client.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]),
+  );
   const vitals = await page.evaluate(() => (window as unknown as { __vitals: Vitals }).__vitals);
   const htmlBytes = await page.evaluate(
     () => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).encodedBodySize,

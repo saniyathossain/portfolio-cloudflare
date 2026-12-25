@@ -29,9 +29,8 @@ function plainTextFallback(status: number, requestId: string, headers: Record<st
 }
 
 /**
- * Serves the shell-console error page generated at build time. The visitor only ever sees the reference id —
- * the exception, stack and context go to the log under that same id. If the page itself cannot be fetched
- * a one-line plain-text body is returned: an error handler must never throw.
+ * Serves the shell-console error page generated at build time. If the page itself cannot be fetched a one-line
+ * plain-text body is returned: an error handler must never throw.
  */
 export async function errorPageResponse(
   dependencies: ErrorPageDependencies,

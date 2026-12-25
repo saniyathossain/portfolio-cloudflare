@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-/**
- * Ship-gate self-check — catches the exact class of bug that has twice slipped through undetected
- * (an unbalanced brace in critical.css breaking the inlined <head> <style>, via truncation) before
- * a deploy ships it. Read-only; exits non-zero on any structural defect so deploy.sh stops early.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Read-only check before a deploy: critical CSS brace balance and HTML tag balance. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { logDone, logError } from "./lib/console.ts";
@@ -16,7 +8,20 @@ const ROOT = resolve(import.meta.dirname, "..");
 const HTML_PATH = resolve(ROOT, "src/legacy/index.html");
 const IMG_SNIPPET_LENGTH = 80;
 const VOID_ELEMENTS: ReadonlySet<string> = new Set([
-  "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
 ]);
 
 const html = readFileSync(HTML_PATH, "utf8");
@@ -44,13 +49,7 @@ if (!styleMatch) {
   }
 }
 
-// Strip HTML comments, then <script>...</script> and <style>...</style> bodies before tag-balance
-// scanning. Comments must go first — several doc comments in this file reference "<style>"/"<script>"
-// by name (explaining why an element is invisible via the critical inline style block), and without
-// stripping comments first, that literal text false-matches the style/script open-tag regex below,
-// throwing off the whole-document tag stack. Script/style bodies still need their own strip after
-// that: their JS/CSS content routinely contains bare `<`/`>` (comparisons, template-literal HTML
-// strings) that a tag-regex can't tell apart from real markup.
+// Comments go first: some mention "<style>" or "<script>" by name. Script and style bodies may hold bare `<`.
 const htmlForTags = html
   .replace(/<!--[\s\S]*?-->/g, "<!---->")
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "<script></script>")

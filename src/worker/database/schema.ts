@@ -1,8 +1,4 @@
-/**
- * Table definitions (the ORM's source of truth for column names and types). The hand-written SQL in `migrations/` creates
- * the same tables; tests/worker/database.test.ts applies those migrations to a real SQLite and fails on any drift.
- * Only `sqlite-core` is imported, so the same schema serves every SQLite-family driver (D1 today, libSQL/Turso later).
- */
+/** Table definitions. `migrations/` creates the same tables; tests/worker/database.test.ts fails on any drift. */
 import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { VitalsPayload } from "../../types/WebVitals";
 

@@ -8,10 +8,7 @@ const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
 
 const MIGRATIONS = join(import.meta.dirname, "..", "..", "migrations");
 
-/**
- * A real in-memory SQLite with every file in `migrations/` applied, behind the same ORM type the Worker uses. Tests that
- * run repositories against it prove the schema in `src/worker/database/schema.ts` still matches the shipped migrations.
- */
+/** A real in-memory SQLite with every file in `migrations/` applied, behind the same ORM type the Worker uses. */
 export function createSqliteTestDatabase(): {
   readonly database: Database;
   readonly raw: InstanceType<typeof DatabaseSync>;

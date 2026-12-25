@@ -1,19 +1,5 @@
-/**
- * Hero liquid cursor-reveal canvas (Lumora after base + before brush).
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
-import { prefersReducedMotion } from "../lib/browser/reducedMotion";
-
-export {};
-
-declare global {
-  interface Window {
-    __portfolioReady?: boolean;
-  }
-}
+/** Hero liquid cursor-reveal canvas (Lumora after base + before brush). */
+import { onPointerMotionReady } from "./lib/pageReady";
 
 interface Point {
   posX: number;
@@ -27,7 +13,6 @@ const IDLE_FADE_STEP = 0.004;
 const MAX_FADE = 0.5;
 const MAX_INTERPOLATED_POINTS = 60;
 const BRUSH_IMAGE_SRC = "/assets/img/saniyat-hossain-1800.webp";
-const DEFAULT_IMAGE_POSITION: Point = { posX: 0.5, posY: 0.12 };
 const COVER_FILTER = "saturate(1.25) contrast(1.06) brightness(1.03)";
 
 function readObjectPosition(image: HTMLImageElement): Point {
@@ -58,175 +43,185 @@ function findHeroElements(): HeroElements | null {
   return { container, baseImage, brushImage, canvas };
 }
 
-function init(): void {
-  const elements = findHeroElements();
-  if (!elements) return;
-  const { container, baseImage, brushImage, canvas } = elements;
-  // Loaded lazily here (not a static <img src>) so mobile/no-JS/reduced-motion loads never pay
-  // for this desktop-only brush asset — reuses the largest hero webp variant, no extra file.
-  if (!brushImage.src) brushImage.src = BRUSH_IMAGE_SRC;
+interface Surface {
+  readonly canvas: HTMLCanvasElement;
+  readonly context: CanvasRenderingContext2D;
+}
 
+function surfaceOf(canvas: HTMLCanvasElement): Surface | null {
   const context = canvas.getContext("2d");
-  if (!context) return;
-  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  let cover: HTMLCanvasElement | null = null;
-  let brush: HTMLCanvasElement | null = null;
-  let radius = 0;
-  let points: Point[] = [];
-  let last: Point | null = null;
-  let idle = 0;
-  let animationFrame = 0;
-  let imagePosition: Point = DEFAULT_IMAGE_POSITION;
+  return context && { canvas, context };
+}
 
-  const drawCover = (): void => {
-    if (!cover) return;
-    const coverContext = cover.getContext("2d");
-    if (!coverContext) return;
-    coverContext.clearRect(0, 0, cover.width, cover.height);
-    const source = brushImage.complete && brushImage.naturalWidth ? brushImage : baseImage;
-    if (!source.complete || !source.naturalWidth) return;
-    const imageWidth = source.naturalWidth;
-    const imageHeight = source.naturalHeight;
-    const scale = Math.max(cover.width / imageWidth, cover.height / imageHeight);
-    const scaledWidth = imageWidth * scale;
-    const scaledHeight = imageHeight * scale;
-    const offsetX = (cover.width - scaledWidth) * imagePosition.posX;
-    const offsetY = (cover.height - scaledHeight) * imagePosition.posY;
-    coverContext.filter = COVER_FILTER;
-    coverContext.drawImage(source, offsetX, offsetY, scaledWidth, scaledHeight);
-    coverContext.filter = "none";
-  };
+/** Draws `source` over the whole surface, like CSS `object-fit: cover` at `position`. */
+function drawCovering({ canvas, context }: Surface, source: HTMLImageElement, position: Point): void {
+  const scale = Math.max(canvas.width / source.naturalWidth, canvas.height / source.naturalHeight);
+  const width = source.naturalWidth * scale;
+  const height = source.naturalHeight * scale;
+  context.filter = COVER_FILTER;
+  context.drawImage(
+    source,
+    (canvas.width - width) * position.posX,
+    (canvas.height - height) * position.posY,
+    width,
+    height,
+  );
+  context.filter = "none";
+}
 
-  const sizeCanvas = (): void => {
-    const rect = container.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.floor(rect.width * devicePixelRatio));
-    canvas.height = Math.max(1, Math.floor(rect.height * devicePixelRatio));
+class LiquidHero {
+  private readonly pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  private radius = 0;
+  private points: Point[] = [];
+  private lastPoint: Point | null = null;
+  private idleFrames = 0;
+  private animationFrame = 0;
+
+  constructor(
+    private readonly elements: HeroElements,
+    private readonly screen: Surface,
+    private readonly cover: Surface,
+    private readonly brush: Surface,
+  ) {}
+
+  start(): void {
+    const { container, baseImage, brushImage } = this.elements;
+    const redrawCover = (): void => {
+      this.drawCover();
+    };
+    baseImage.addEventListener("load", redrawCover);
+    brushImage.addEventListener("load", redrawCover);
+    this.resize();
+    new ResizeObserver(() => {
+      this.resize();
+    }).observe(container);
+
+    const forgetLastPoint = (): void => {
+      this.lastPoint = null;
+    };
+    const paintAt = (event: PointerEvent): void => {
+      this.queuePoint(event.clientX, event.clientY);
+      if (!this.animationFrame) this.animationFrame = requestAnimationFrame(this.tick);
+    };
+    container.addEventListener("pointermove", paintAt, { passive: true });
+    container.addEventListener(
+      "pointerdown",
+      (event) => {
+        forgetLastPoint();
+        paintAt(event);
+      },
+      { passive: true },
+    );
+    container.addEventListener("pointerleave", forgetLastPoint);
+  }
+
+  private resize(): void {
+    const { canvas } = this.screen;
+    const rect = this.elements.container.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(rect.width * this.pixelRatio));
+    canvas.height = Math.max(1, Math.floor(rect.height * this.pixelRatio));
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
-    radius = Math.min(rect.width, rect.height) * BRUSH_FRACTION * devicePixelRatio;
-    cover = document.createElement("canvas");
-    cover.width = canvas.width;
-    cover.height = canvas.height;
-    brush = document.createElement("canvas");
-    const diameter = Math.ceil(radius * 2);
-    brush.width = diameter;
-    brush.height = diameter;
-    imagePosition = readObjectPosition(baseImage);
-    drawCover();
-  };
+    this.radius = Math.min(rect.width, rect.height) * BRUSH_FRACTION * this.pixelRatio;
+    this.cover.canvas.width = canvas.width;
+    this.cover.canvas.height = canvas.height;
+    const diameter = Math.ceil(this.radius * 2);
+    this.brush.canvas.width = diameter;
+    this.brush.canvas.height = diameter;
+    this.drawCover();
+  }
 
-  const stamp = (pointX: number, pointY: number): void => {
-    const brushContext = brush?.getContext("2d");
-    if (!brush || !cover || !brushContext) return;
-    const diameter = brush.width;
-    const center = radius;
-    brushContext.clearRect(0, 0, diameter, diameter);
-    const gradient = brushContext.createRadialGradient(center, center, 0, center, center, center);
+  private drawCover(): void {
+    const { baseImage, brushImage } = this.elements;
+    const { canvas, context } = this.cover;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    const source = brushImage.complete && brushImage.naturalWidth ? brushImage : baseImage;
+    if (!source.complete || !source.naturalWidth) return;
+    drawCovering(this.cover, source, readObjectPosition(baseImage));
+  }
+
+  /** One soft round piece of the cover image, painted at `point`. */
+  private stamp(point: Point): void {
+    const { canvas, context } = this.brush;
+    const diameter = canvas.width;
+    if (diameter === 0) return;
+    const center = this.radius;
+    const left = point.posX - center;
+    const top = point.posY - center;
+    context.clearRect(0, 0, diameter, diameter);
+    const gradient = context.createRadialGradient(center, center, 0, center, center, center);
     gradient.addColorStop(0, "rgba(255,255,255,1)");
     gradient.addColorStop(0.55, "rgba(255,255,255,0.82)");
     gradient.addColorStop(1, "rgba(255,255,255,0)");
-    brushContext.fillStyle = gradient;
-    brushContext.fillRect(0, 0, diameter, diameter);
-    brushContext.globalCompositeOperation = "source-in";
-    brushContext.drawImage(cover, pointX - center, pointY - center, diameter, diameter, 0, 0, diameter, diameter);
-    brushContext.globalCompositeOperation = "source-over";
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, diameter, diameter);
+    context.globalCompositeOperation = "source-in";
+    context.drawImage(this.cover.canvas, left, top, diameter, diameter, 0, 0, diameter, diameter);
     context.globalCompositeOperation = "source-over";
-    context.drawImage(brush, pointX - center, pointY - center);
-  };
+    this.screen.context.drawImage(canvas, left, top);
+  }
 
-  const tick = (): void => {
-    const drawing = points.length > 0;
-    if (drawing) idle = 0;
-    else idle++;
-    if (idle > IDLE_MAX && !drawing) {
+  private readonly tick = (): void => {
+    const { canvas, context } = this.screen;
+    const isDrawing = this.points.length > 0;
+    this.idleFrames = isDrawing ? 0 : this.idleFrames + 1;
+    if (this.idleFrames > IDLE_MAX) {
       context.clearRect(0, 0, canvas.width, canvas.height);
-      animationFrame = 0; // fully idle — stop the loop (restarts on the next pointer move) so we don't burn frames
+      this.animationFrame = 0; // idle: the loop stops, the next pointer move restarts it
       return;
     }
-    const fade = drawing ? DECAY : Math.min(DECAY + idle * IDLE_FADE_STEP, MAX_FADE);
     context.globalCompositeOperation = "destination-out";
-    context.fillStyle = `rgba(0,0,0,${fade})`;
+    context.fillStyle = `rgba(0,0,0,${Math.min(DECAY + this.idleFrames * IDLE_FADE_STEP, MAX_FADE)})`;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.globalCompositeOperation = "source-over";
-    if (drawing) {
-      for (const point of points) stamp(point.posX, point.posY);
-      points = [];
-    }
-    animationFrame = requestAnimationFrame(tick);
+    for (const point of this.points) this.stamp(point);
+    this.points = [];
+    this.animationFrame = requestAnimationFrame(this.tick);
   };
 
-  const isOutsideCanvas = (pointX: number, pointY: number): boolean =>
-    pointX < -radius || pointY < -radius || pointX > canvas.width + radius || pointY > canvas.height + radius;
+  private isOutsideCanvas({ posX, posY }: Point): boolean {
+    const { canvas } = this.screen;
+    const { radius } = this;
+    return posX < -radius || posY < -radius || posX > canvas.width + radius || posY > canvas.height + radius;
+  }
 
-  const interpolateFrom = (from: Point, to: Point): void => {
+  private queuePoint(clientX: number, clientY: number): void {
+    const rect = this.screen.canvas.getBoundingClientRect();
+    const point: Point = {
+      posX: (clientX - rect.left) * this.pixelRatio,
+      posY: (clientY - rect.top) * this.pixelRatio,
+    };
+    if (this.isOutsideCanvas(point)) {
+      this.lastPoint = null;
+      return;
+    }
+    if (this.lastPoint) this.interpolate(this.lastPoint, point);
+    else this.points.push(point);
+    this.lastPoint = point;
+  }
+
+  private interpolate(from: Point, to: Point): void {
     const deltaX = to.posX - from.posX;
     const deltaY = to.posY - from.posY;
-    const distance = Math.hypot(deltaX, deltaY);
-    const step = Math.max(radius * 0.3, 1);
-    const count = Math.min(Math.ceil(distance / step), MAX_INTERPOLATED_POINTS);
+    const step = Math.max(this.radius * 0.3, 1);
+    const count = Math.min(Math.ceil(Math.hypot(deltaX, deltaY) / step), MAX_INTERPOLATED_POINTS);
     for (let index = 1; index <= count; index++) {
       const progress = index / count;
-      points.push({ posX: from.posX + deltaX * progress, posY: from.posY + deltaY * progress });
+      this.points.push({ posX: from.posX + deltaX * progress, posY: from.posY + deltaY * progress });
     }
-  };
-
-  const queuePoint = (clientX: number, clientY: number): void => {
-    const rect = canvas.getBoundingClientRect();
-    const pointX = (clientX - rect.left) * devicePixelRatio;
-    const pointY = (clientY - rect.top) * devicePixelRatio;
-    if (isOutsideCanvas(pointX, pointY)) {
-      last = null;
-      return;
-    }
-    const current = { posX: pointX, posY: pointY };
-    if (!last) {
-      last = current;
-      points.push({ posX: pointX, posY: pointY });
-      return;
-    }
-    interpolateFrom(last, current);
-    last = current;
-  };
-
-  const ensureLoopRunning = (): void => {
-    if (!animationFrame) animationFrame = requestAnimationFrame(tick);
-  };
-
-  const onPointerMove = (event: PointerEvent): void => {
-    queuePoint(event.clientX, event.clientY);
-    ensureLoopRunning();
-  };
-
-  const onPointerDown = (event: PointerEvent): void => {
-    last = null;
-    queuePoint(event.clientX, event.clientY);
-    ensureLoopRunning();
-  };
-
-  const onPointerLeave = (): void => {
-    last = null;
-  };
-
-  const onImagesReady = (): void => {
-    imagePosition = readObjectPosition(baseImage);
-    drawCover();
-  };
-
-  baseImage.addEventListener("load", onImagesReady);
-  brushImage.addEventListener("load", onImagesReady);
-  if (baseImage.complete && brushImage.complete) onImagesReady();
-  sizeCanvas();
-  new ResizeObserver(sizeCanvas).observe(container);
-  container.addEventListener("pointermove", onPointerMove, { passive: true });
-  container.addEventListener("pointerdown", onPointerDown, { passive: true });
-  container.addEventListener("pointerleave", onPointerLeave);
+  }
 }
 
-function bootstrap(): void {
-  if (prefersReducedMotion()) return;
-  if (!window.matchMedia("(pointer: fine)").matches) return;
-  window.addEventListener("portfolio-ready", init);
-  if (window.__portfolioReady) init();
+function startLiquidHero(): void {
+  const elements = findHeroElements();
+  if (!elements) return;
+  // Loaded here, so phones and reduced motion never pay for it; reuses the largest hero image.
+  if (!elements.brushImage.src) elements.brushImage.src = BRUSH_IMAGE_SRC;
+
+  const screen = surfaceOf(elements.canvas);
+  const cover = surfaceOf(document.createElement("canvas"));
+  const brush = surfaceOf(document.createElement("canvas"));
+  if (screen && cover && brush) new LiquidHero(elements, screen, cover, brush).start();
 }
 
-bootstrap();
+onPointerMotionReady(startLiquidHero);

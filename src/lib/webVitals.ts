@@ -1,3 +1,4 @@
+import { VitalRating } from "../enums/VitalRating";
 import {
   VITAL_METRICS,
   type MetricSummaries,
@@ -5,7 +6,6 @@ import {
   type SectionSummary,
   type StoredVitals,
   type VitalMetric,
-  type VitalRating,
   type VitalsConfig,
   type VitalsSummary,
 } from "../types/WebVitals";
@@ -16,8 +16,8 @@ const UNKNOWN_GROUP = "unknown";
 
 export function rateVital(metric: VitalMetric, value: number, thresholds: VitalsConfig["thresholds"]): VitalRating {
   const { good, poor } = thresholds[metric];
-  if (value <= good) return "good";
-  return value <= poor ? "needs-improvement" : "poor";
+  if (value <= good) return VitalRating.Good;
+  return value <= poor ? VitalRating.NeedsImprovement : VitalRating.Poor;
 }
 
 /** Nearest-rank percentile (`rankPercent` in 1..99) of a list of numbers; 0 for an empty list. */
@@ -33,17 +33,21 @@ function round(value: number): number {
   return Math.round(value * factor) / factor;
 }
 
-function summarizeMetric(metric: VitalMetric, rows: readonly StoredVitals[], config: VitalsConfig): MetricSummary | undefined {
+function summarizeMetric(
+  metric: VitalMetric,
+  rows: readonly StoredVitals[],
+  config: VitalsConfig,
+): MetricSummary | undefined {
   const values = rows.map((row) => row.metrics[metric]).filter((value): value is number => value !== undefined);
   if (values.length === 0) return undefined;
-  const counts = { good: 0, "needs-improvement": 0, poor: 0 };
+  const counts = { [VitalRating.Good]: 0, [VitalRating.NeedsImprovement]: 0, [VitalRating.Poor]: 0 };
   for (const value of values) counts[rateVital(metric, value, config.thresholds)]++;
   return {
     samples: values.length,
     percentile: round(percentile(values, config.percentile)),
-    good: round(counts.good / values.length),
-    needsImprovement: round(counts["needs-improvement"] / values.length),
-    poor: round(counts.poor / values.length),
+    good: round(counts[VitalRating.Good] / values.length),
+    needsImprovement: round(counts[VitalRating.NeedsImprovement] / values.length),
+    poor: round(counts[VitalRating.Poor] / values.length),
   };
 }
 
@@ -78,8 +82,18 @@ function summarizeSections(rows: readonly StoredVitals[], config: VitalsConfig):
     if (entries.length === 0 && lcpHits === 0 && inpHits === 0) continue;
     result[section] = {
       samples: entries.length,
-      visibleMs: Math.round(percentile(entries.map((entry) => entry.visibleMs), config.percentile)),
-      cls: round(percentile(entries.map((entry) => entry.cls), config.percentile)),
+      visibleMs: Math.round(
+        percentile(
+          entries.map((entry) => entry.visibleMs),
+          config.percentile,
+        ),
+      ),
+      cls: round(
+        percentile(
+          entries.map((entry) => entry.cls),
+          config.percentile,
+        ),
+      ),
       lcpShare: rows.length === 0 ? 0 : round(lcpHits / rows.length),
       inpShare: rows.length === 0 ? 0 : round(inpHits / rows.length),
     };
@@ -94,8 +108,12 @@ export function summarizeVitals(rows: readonly StoredVitals[], config: VitalsCon
     percentile: config.percentile,
     overall: summarizeMetrics(rows, config),
     byDeviceType: groupSummaries(rows, config, (row) => row.deviceType),
-    byBrowser: groupSummaries(rows, config, (row) => (row.browser ? `${row.browser} ${row.browserVersion.split(".")[0] ?? ""}`.trim() : "")),
-    byOs: groupSummaries(rows, config, (row) => (row.os ? `${row.os} ${row.osVersion.split(".")[0] ?? ""}`.trim() : "")),
+    byBrowser: groupSummaries(rows, config, (row) =>
+      row.browser ? `${row.browser} ${row.browserVersion.split(".")[0] ?? ""}`.trim() : "",
+    ),
+    byOs: groupSummaries(rows, config, (row) =>
+      row.os ? `${row.os} ${row.osVersion.split(".")[0] ?? ""}`.trim() : "",
+    ),
     byDeviceModel: groupSummaries(rows, config, (row) => [row.deviceVendor, row.deviceModel].filter(Boolean).join(" ")),
     byConnection: groupSummaries(rows, config, (row) => row.effectiveConnection),
     bySection: summarizeSections(rows, config),

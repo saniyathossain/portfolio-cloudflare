@@ -1,5 +1,6 @@
 import { EnvVar } from "../../enums/EnvVar";
 import type { SecurityConfig } from "../../types/SecurityConfig";
+import { readEnvironmentFlag } from "../services/FeatureFlags";
 import type { WorkerEnvironment } from "../types/WorkerEnvironment";
 
 /** One overridable number: the Worker variable, where it lands in the config, and the range it must stay within. */
@@ -11,8 +12,18 @@ interface NumericOverride {
 }
 
 const ONE_DAY_SECONDS = 86_400;
+const ONE_WEEK_SECONDS = 604_800;
 const ONE_YEAR_SECONDS = 31_536_000;
 const ONE_MEBIBYTE = 1_048_576;
+const MAX_RATE_LIMIT = 10_000;
+
+/** Every rate rule takes the same two overrides, with the same ranges. */
+function rateRuleOverrides(rule: keyof SecurityConfig["rateLimits"], limit: EnvVar, window: EnvVar): NumericOverride[] {
+  return [
+    { variable: limit, path: ["rateLimits", rule, "limit"], min: 1, max: MAX_RATE_LIMIT },
+    { variable: window, path: ["rateLimits", rule, "windowSeconds"], min: 1, max: ONE_DAY_SECONDS },
+  ];
+}
 
 /** The single table of env → config mappings. Adding a tunable means adding a row here (and to EnvVar / the docs). */
 const NUMERIC_OVERRIDES: readonly NumericOverride[] = [
@@ -22,27 +33,25 @@ const NUMERIC_OVERRIDES: readonly NumericOverride[] = [
   { variable: EnvVar.MaxNameLength, path: ["limits", "maxNameLength"], min: 1, max: 500 },
   { variable: EnvVar.MaxEmailLength, path: ["limits", "maxEmailLength"], min: 3, max: 320 },
   { variable: EnvVar.MaxProjectLength, path: ["limits", "maxProjectLength"], min: 1, max: 20_000 },
-  { variable: EnvVar.RateLimitContactLimit, path: ["rateLimits", "contact", "limit"], min: 1, max: 1000 },
+  ...rateRuleOverrides("site", EnvVar.RateLimitSiteLimit, EnvVar.RateLimitSiteWindowSeconds),
+  ...rateRuleOverrides("api", EnvVar.RateLimitApiLimit, EnvVar.RateLimitApiWindowSeconds),
+  ...rateRuleOverrides("contact", EnvVar.RateLimitContactLimit, EnvVar.RateLimitContactWindowSeconds),
+  ...rateRuleOverrides(
+    "adminAuthFailure",
+    EnvVar.RateLimitAdminFailureLimit,
+    EnvVar.RateLimitAdminFailureWindowSeconds,
+  ),
+  ...rateRuleOverrides("cspReport", EnvVar.RateLimitCspReportLimit, EnvVar.RateLimitCspReportWindowSeconds),
+  ...rateRuleOverrides("vitals", EnvVar.RateLimitVitalsLimit, EnvVar.RateLimitVitalsWindowSeconds),
+  { variable: EnvVar.AbuseStrikeLimit, path: ["abuseProtection", "strikeLimit"], min: 1, max: 1000 },
   {
-    variable: EnvVar.RateLimitContactWindowSeconds,
-    path: ["rateLimits", "contact", "windowSeconds"],
+    variable: EnvVar.AbuseStrikeWindowSeconds,
+    path: ["abuseProtection", "strikeWindowSeconds"],
     min: 1,
     max: ONE_DAY_SECONDS,
   },
-  { variable: EnvVar.RateLimitAdminFailureLimit, path: ["rateLimits", "adminAuthFailure", "limit"], min: 1, max: 1000 },
-  {
-    variable: EnvVar.RateLimitAdminFailureWindowSeconds,
-    path: ["rateLimits", "adminAuthFailure", "windowSeconds"],
-    min: 1,
-    max: ONE_DAY_SECONDS,
-  },
-  { variable: EnvVar.RateLimitCspReportLimit, path: ["rateLimits", "cspReport", "limit"], min: 1, max: 10_000 },
-  {
-    variable: EnvVar.RateLimitCspReportWindowSeconds,
-    path: ["rateLimits", "cspReport", "windowSeconds"],
-    min: 1,
-    max: ONE_DAY_SECONDS,
-  },
+  { variable: EnvVar.AbuseBanSeconds, path: ["abuseProtection", "banSeconds"], min: 1, max: ONE_WEEK_SECONDS },
+  { variable: EnvVar.AbuseMaxBanSeconds, path: ["abuseProtection", "maxBanSeconds"], min: 1, max: ONE_WEEK_SECONDS },
   { variable: EnvVar.ContactRetentionSeconds, path: ["contactRetentionSeconds"], min: 60, max: ONE_YEAR_SECONDS * 5 },
   {
     variable: EnvVar.MaintenanceRetryAfterSeconds,
@@ -51,13 +60,6 @@ const NUMERIC_OVERRIDES: readonly NumericOverride[] = [
     max: ONE_DAY_SECONDS,
   },
   { variable: EnvVar.MaxVitalsBodyBytes, path: ["limits", "maxVitalsBodyBytes"], min: 256, max: 65_536 },
-  { variable: EnvVar.RateLimitVitalsLimit, path: ["rateLimits", "vitals", "limit"], min: 1, max: 10_000 },
-  {
-    variable: EnvVar.RateLimitVitalsWindowSeconds,
-    path: ["rateLimits", "vitals", "windowSeconds"],
-    min: 1,
-    max: ONE_DAY_SECONDS,
-  },
   { variable: EnvVar.VitalsRetentionDays, path: ["vitalsRetentionDays"], min: 1, max: 730 },
   { variable: EnvVar.AdminListDefaultLimit, path: ["adminList", "defaultLimit"], min: 1, max: 1000 },
   { variable: EnvVar.AdminListMaxLimit, path: ["adminList", "maxLimit"], min: 1, max: 1000 },
@@ -83,9 +85,8 @@ function assign(target: MutableRecord, path: readonly [string, ...string[]], val
 }
 
 /**
- * Layers Worker variables over the JSON security policy: JSON stays the documented default, a variable wins when it
- * is a whole number inside the allowed range, and anything else is ignored with an issue instead of breaking the
- * site. Results are memoised per environment object, so the work happens once per isolate.
+ * Layers Worker variables over the JSON security policy: JSON stays the documented default, a variable wins when it is a
+ * whole number inside the allowed range, and anything else is ignored with an issue instead of breaking the site.
  */
 export class EnvironmentConfigResolver {
   private readonly cache = new WeakMap<object, ResolvedSecurityConfig>();
@@ -113,6 +114,15 @@ export class EnvironmentConfigResolver {
       }
       assign(config, override.path, value);
     }
-    return { config, issues };
+    const isEnabled = this.abuseProtectionFlag(environment, issues) ?? config.abuseProtection.enabled;
+    return { config: { ...config, abuseProtection: { ...config.abuseProtection, enabled: isEnabled } }, issues };
+  }
+
+  private abuseProtectionFlag(environment: WorkerEnvironment, issues: string[]): boolean | undefined {
+    const raw = environment[EnvVar.AbuseProtection];
+    if (raw === undefined || raw === "") return undefined;
+    const flag = typeof raw === "string" ? readEnvironmentFlag(raw) : null;
+    if (flag === null) issues.push(`${EnvVar.AbuseProtection} must be on or off`);
+    return flag ?? undefined;
   }
 }

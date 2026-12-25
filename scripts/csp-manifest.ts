@@ -1,13 +1,8 @@
 #!/usr/bin/env node
 /**
- * Post-build step: writes `dist/_csp.json`, the list of inline scripts the Worker may allow in `script-src` by hash instead of
- * `'unsafe-inline'` (docs/aidlc/73).
- *
- * It lists the SHA-256 of every executable inline `<script>` and every inline event-handler attribute (`onload="…"`) found in
- * the built HTML, plus the third-party script hosts the configured features need (Google Analytics, Turnstile). The Worker
- * fetches the file from the ASSETS binding, so hashes always match the HTML deployed alongside them.
- *
- *   node scripts/csp-manifest.ts            # run after astro build (and modulepreload)
+ * Post-build step: writes `dist/_csp.json`, the list of inline scripts the Worker may allow in `script-src` by hash
+ * instead of `'unsafe-inline'` (docs/aidlc/73).
+ * node scripts/csp-manifest.ts            # run after astro build (and modulepreload)
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -46,21 +41,26 @@ function unescapeAttribute(value: string): string {
     .replaceAll("&gt;", ">");
 }
 
-const scriptHashes = new Set<string>();
-const eventHandlerHashes = new Set<string>();
-for (const file of htmlFiles(DIST)) {
-  const html = readFileSync(file, "utf8");
-  for (const [, attributes = "", body = ""] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
-    if (/\ssrc\s*=/.test(attributes)) continue;
-    const type = /\stype\s*=\s*"([^"]*)"/.exec(attributes)?.[1]?.trim().toLowerCase() ?? "";
-    if (EXECUTABLE_TYPES.has(type) && body.trim() !== "") scriptHashes.add(sha256(body));
-  }
-  for (const [tag] of html.matchAll(/<[a-z][^>]*>/gi)) {
-    for (const [, , value = ""] of tag.matchAll(/\son[a-z]+\s*=\s*(["'])(.*?)\1/gi)) {
-      eventHandlerHashes.add(sha256(unescapeAttribute(value)));
-    }
-  }
+function isExecutableInline(attributes: string, body: string): boolean {
+  if (/\ssrc\s*=/.test(attributes) || body.trim() === "") return false;
+  return EXECUTABLE_TYPES.has(/\stype\s*=\s*"([^"]*)"/.exec(attributes)?.[1]?.trim().toLowerCase() ?? "");
 }
+
+function inlineScripts(html: string): string[] {
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(([, attributes = "", body = ""]) => isExecutableInline(attributes, body))
+    .map(([, , body = ""]) => body);
+}
+
+function inlineHandlers(html: string): string[] {
+  return [...html.matchAll(/<[a-z][^>]*>/gi)]
+    .flatMap(([tag]) => [...tag.matchAll(/\son[a-z]+\s*=\s*(["'])(.*?)\1/gi)])
+    .map(([, , value = ""]) => unescapeAttribute(value));
+}
+
+const pages = htmlFiles(DIST).map((file) => readFileSync(file, "utf8"));
+const scriptHashes = new Set(pages.flatMap(inlineScripts).map(sha256));
+const eventHandlerHashes = new Set(pages.flatMap(inlineHandlers).map(sha256));
 
 const portfolio = JSON.parse(readFileSync(PORTFOLIO_PATH, "utf8")) as {
   site: Parameters<typeof applyBuildEnvironment>[0];

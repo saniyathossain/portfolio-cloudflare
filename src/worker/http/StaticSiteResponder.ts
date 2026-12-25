@@ -1,3 +1,4 @@
+import { environmentText } from "../support/environmentText";
 import { EnvVar } from "../../enums/EnvVar";
 import { HttpStatus } from "../../enums/HttpStatus";
 import type { Logger } from "../logging/Logger";
@@ -9,10 +10,12 @@ import { withNoTransform } from "./cacheControl";
 import { EARLY_HINTS } from "./earlyHints";
 import { errorPageResponse } from "./errorPage";
 
+const CLIENT_ERROR_FLOOR: number = HttpStatus.BadRequest;
 const SERVER_ERROR_FLOOR: number = HttpStatus.InternalServerError;
 const PORTFOLIO_JSON_PATH = "/assets/data/portfolio.json";
 const ONE_YEAR_IMMUTABLE = "public, max-age=31536000, immutable";
 const ONE_HOUR = "public, max-age=3600";
+const NOT_CACHED = "no-store";
 const ALWAYS_REVALIDATE = "public, max-age=0, must-revalidate";
 
 type JsonObject = Record<string, unknown>;
@@ -27,9 +30,11 @@ function isHtmlResponse(requestUrl: string, response: Response): boolean {
   return (response.headers.get("content-type") ?? "").includes("text/html");
 }
 
-function cacheControlFor(pathname: string): string | undefined {
+/** A missing file must not be remembered: during a deploy the next request may well find it. */
+function cacheControlFor(pathname: string, status: number): string | undefined {
+  if (status >= CLIENT_ERROR_FLOOR) return NOT_CACHED;
   if (pathname.startsWith("/assets/data/") && pathname.endsWith(".json")) return ONE_HOUR;
-  if (pathname.startsWith("/assets/")) return ONE_YEAR_IMMUTABLE;
+  if (pathname.startsWith("/assets/") || pathname.startsWith("/_astro/")) return ONE_YEAR_IMMUTABLE;
   if (pathname === "/" || pathname.endsWith(".html")) return ALWAYS_REVALIDATE;
   return undefined;
 }
@@ -49,10 +54,7 @@ export class StaticSiteResponder {
   ): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === CSP_MANIFEST_PATH) {
-      return errorPageResponse(
-        { assets: environment.ASSETS, logger, baseHeaders: buildSecurityHeaders(request.url) },
-        { requestUrl: request.url, slug: "not-found", status: HttpStatus.NotFound },
-      );
+      return this.errorPage(request, environment, logger, "not-found", HttpStatus.NotFound);
     }
     const response = await environment.ASSETS.fetch(request);
     const headers = new Headers(response.headers);
@@ -60,40 +62,53 @@ export class StaticSiteResponder {
 
     if (url.pathname === PORTFOLIO_JSON_PATH && response.ok) return this.portfolioJson(response, environment, headers);
 
-    const cacheControl = cacheControlFor(url.pathname);
+    const cacheControl = cacheControlFor(url.pathname, response.status);
     if (cacheControl) headers.set("Cache-Control", cacheControl);
     if (options.isPreview) headers.set("Cache-Control", "no-store");
 
-    const isHtml = isHtmlResponse(request.url, response);
-    if (isHtml) await this.applyHtmlHeaders(headers, environment, request.url);
-    if (isHtml && response.status >= SERVER_ERROR_FLOOR) {
+    const passThrough = () =>
+      new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    if (!isHtmlResponse(request.url, response)) return passThrough();
+
+    if (response.status >= SERVER_ERROR_FLOOR) {
       logger.error({
         event: "upstream_failed",
         location: url.pathname,
         reason: `asset store answered ${response.status}`,
       });
-      return errorPageResponse(
-        { assets: environment.ASSETS, logger, baseHeaders: buildSecurityHeaders(request.url) },
-        { requestUrl: request.url, slug: "bad-gateway", status: HttpStatus.BadGateway },
-      );
+      return this.errorPage(request, environment, logger, "bad-gateway", HttpStatus.BadGateway);
     }
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    await this.applyHtmlHeaders(headers, environment, request.url);
+    return passThrough();
   }
 
-  /** Preload hints and client-hint opt-in. `no-transform` is opt-in (BLOCK_EDGE_INJECTION=on) because Cloudflare also
-   *  skips gzip/brotli for responses that carry it: the 370 KB document was served uncompressed (PageSpeed, doc 71). */
+  private errorPage(
+    request: Request,
+    environment: WorkerEnvironment,
+    logger: Logger,
+    slug: string,
+    status: HttpStatus,
+  ): Promise<Response> {
+    return errorPageResponse(
+      { assets: environment.ASSETS, logger, baseHeaders: buildSecurityHeaders(request.url) },
+      { requestUrl: request.url, slug, status },
+    );
+  }
+
+  /**
+   * `no-transform` is opt-in (BLOCK_EDGE_INJECTION=on): Cloudflare does not compress responses that carry it (doc 71).
+   */
   private async applyHtmlHeaders(headers: Headers, environment: WorkerEnvironment, requestUrl: string): Promise<void> {
     headers.set("Link", EARLY_HINTS);
     headers.set("Accept-CH", ACCEPT_CLIENT_HINTS);
     // Hash-based CSP for built pages; if the manifest cannot be read the permissive policy stays (the page keeps working).
     const manifest = await loadCspManifest(environment.ASSETS, new URL(requestUrl).origin);
     if (manifest) {
-      const beacon = environment[EnvVar.CspAllowCloudflareBeacon];
-      const allowBeacon = readEnvironmentFlag(typeof beacon === "string" ? beacon : undefined) !== false;
+      const beacon = environmentText(environment, EnvVar.CspAllowCloudflareBeacon);
+      const allowBeacon = readEnvironmentFlag(beacon) !== false;
       headers.set("Content-Security-Policy", strictContentSecurityPolicy(requestUrl, manifest, allowBeacon));
     }
-    const blocked = environment[EnvVar.BlockEdgeInjection];
-    if (readEnvironmentFlag(typeof blocked === "string" ? blocked : undefined) === true) {
+    if (readEnvironmentFlag(environmentText(environment, EnvVar.BlockEdgeInjection)) === true) {
       headers.set("Cache-Control", withNoTransform(headers.get("Cache-Control")));
     }
   }

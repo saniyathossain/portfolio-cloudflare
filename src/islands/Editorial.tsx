@@ -2,7 +2,7 @@ import { editorialIconKey, type EditorialIconSize } from "../lib/editorial";
 import { PANEL_ID } from "../lib/browser/editorialMotion";
 import { fillTemplate } from "../lib/text";
 import type { Article } from "../types/Portfolio";
-import { classNames } from "./editorial/classNames";
+import { classNames } from "./shared/classNames";
 import { EditorialEmpty } from "./editorial/EditorialEmpty";
 import { EditorialMore } from "./editorial/EditorialMore";
 import { EditorialRow } from "./editorial/EditorialRow";
@@ -45,7 +45,7 @@ export default function Editorial({ articles, config, copy, outbound, iconMarkup
         <EditorialTabs
           tablistRef={tablistRef}
           tabs={platformTabs}
-          activeKey={filter.filterKey}
+          activeKey={filter.selectedKey}
           isSearchMode={search.isSearchMode}
           copy={copy}
           icon={icon}

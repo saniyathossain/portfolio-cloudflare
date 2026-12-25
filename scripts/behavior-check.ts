@@ -1,10 +1,16 @@
 /**
  * Behaviour smoke test: drives the page like a visitor and prints a JSON report.
- * Run it against the legacy build and the new build and diff the two reports.
- *   BASE=http://127.0.0.1:8802/ WIDTH=1440 node scripts/behavior-check.ts
+ * BASE=http://127.0.0.1:8802/ WIDTH=1440 node scripts/behavior-check.ts
  */
 import type { Page } from "puppeteer-core";
-import { centerAndClickHandle, launchBrowser, READY_SELECTOR, READY_TIMEOUT_MS, requireEnv, sleep } from "./lib/browser.ts";
+import {
+  centerAndClickHandle,
+  launchBrowser,
+  READY_SELECTOR,
+  READY_TIMEOUT_MS,
+  requireEnv,
+  sleep,
+} from "./lib/browser.ts";
 
 const BASE = requireEnv("BASE");
 const WIDTH = Number(process.env["WIDTH"] ?? 1440);
@@ -36,16 +42,25 @@ page.on("pageerror", (error) => problems.push(`pageerror: ${String(error)}`));
 page.on("requestfailed", (request) => problems.push(`requestfailed: ${request.url()}`));
 
 await page.goto(BASE, { waitUntil: "networkidle0" });
-await page.waitForSelector(READY_SELECTOR, { timeout: READY_TIMEOUT_MS }).catch(() => problems.push("html.is-ready never set"));
+await page
+  .waitForSelector(READY_SELECTOR, { timeout: READY_TIMEOUT_MS })
+  .catch(() => problems.push("html.is-ready never set"));
 await sleep(AFTER_LOAD_MS);
 
 const count = (selector: string): Promise<number> => page.$$eval(selector, (elements) => elements.length);
 const text = (selector: string): Promise<string | null | undefined> =>
   page.$eval(selector, (element) => element.textContent.replace(/\s+/g, " ").trim()).catch(() => null);
 const trimmedTexts = (selector: string, limit?: number): Promise<(string | undefined)[]> =>
-  page.$$eval(selector, (elements, max) => elements.slice(0, max).map((element) => element.textContent.trim()), limit ?? Number.MAX_SAFE_INTEGER);
+  page.$$eval(
+    selector,
+    (elements, max) => elements.slice(0, max).map((element) => element.textContent.trim()),
+    limit ?? Number.MAX_SAFE_INTEGER,
+  );
 const visibleCount = (selector: string): Promise<number> =>
-  page.$$eval(selector, (elements) => elements.filter((element) => getComputedStyle(element).display !== "none").length);
+  page.$$eval(
+    selector,
+    (elements) => elements.filter((element) => getComputedStyle(element).display !== "none").length,
+  );
 const scrollToY = (scrollY: number): Promise<void> =>
   page.evaluate((target) => {
     window.scrollTo(0, target);
@@ -75,7 +90,10 @@ report["structure"] = {
 
 report["livedates"] = {
   footerCopyright: await text(".site-footer__meta"),
-  presentTenure: await trimmedTexts(".exp-row__period + .popover__panel .popover__label, .popover__panel .popover__label", 3),
+  presentTenure: await trimmedTexts(
+    ".exp-row__period + .popover__panel .popover__label, .popover__panel .popover__label",
+    3,
+  ),
   companyTenure: await trimmedTexts(".exp-group__tenure-badge span:last-child"),
 };
 
@@ -97,14 +115,20 @@ if (clockFace) {
   clock["zoomedAfterClick"] = await page.$eval(".site-header", (element) => element.classList.contains("clock-zoomed"));
   await page.mouse.click(OUTSIDE_CLICK_POINT.left, OUTSIDE_CLICK_POINT.top);
   await sleep(SHORT_WAIT_MS);
-  clock["zoomClearedAfterOutsideClick"] = await page.$eval(".site-header", (element) => !element.classList.contains("clock-zoomed"));
+  clock["zoomClearedAfterOutsideClick"] = await page.$eval(
+    ".site-header",
+    (element) => !element.classList.contains("clock-zoomed"),
+  );
 }
 
 // back-to-top: hidden at the top, appears past the threshold, scrolls home on click
 await scrollToY(0);
 await sleep(MEDIUM_WAIT_MS);
 const backToTop: Record<string, unknown> = {
-  hiddenAtTop: await page.$eval(".back-to-top", (element) => !element.classList.contains("is-visible") && (element as HTMLElement).tabIndex === -1),
+  hiddenAtTop: await page.$eval(
+    ".back-to-top",
+    (element) => !element.classList.contains("is-visible") && (element as HTMLElement).tabIndex === -1,
+  ),
 };
 report["backToTop"] = backToTop;
 await scrollToY(BACK_TO_TOP_SCROLL_Y);
@@ -120,7 +144,10 @@ backToTop["hashCleared"] = (await page.evaluate(() => location.hash)) === "";
 
 // menu → navigate → overlay closes
 await centerAndClick(".menu-btn");
-const menu: Record<string, unknown> = { opened: await count(".nav-overlay.is-open"), items: await count(".nav-overlay__item") };
+const menu: Record<string, unknown> = {
+  opened: await count(".nav-overlay.is-open"),
+  items: await count(".nav-overlay__item"),
+};
 report["menu"] = menu;
 await centerAndClick(".nav-overlay__item", NAV_ITEM_INDEX);
 await sleep(MENU_NAV_SETTLE_MS);
@@ -146,7 +173,11 @@ await sleep(SHORT_WAIT_MS);
 const captionBefore = await text(".hero-card__caption");
 await centerAndClick(".hero-card__arrow", 1);
 await sleep(MEDIUM_WAIT_MS);
-report["heroCard"] = { captionBefore, captionAfter: await text(".hero-card__caption"), dots: await count(".hero-card__dot") };
+report["heroCard"] = {
+  captionBefore,
+  captionAfter: await text(".hero-card__caption"),
+  dots: await count(".hero-card__dot"),
+};
 
 // accordion
 await centerAndClick(".exp-row");
@@ -174,7 +205,9 @@ await sleep(1000);
 editorial["rowsAfterSearch"] = await count(".editorial-row");
 
 // skills (mobile "view more")
-const toggleVisible = await page.$eval(".skills-flat__toggle", (element) => getComputedStyle(element).display !== "none").catch(() => false);
+const toggleVisible = await page
+  .$eval(".skills-flat__toggle", (element) => getComputedStyle(element).display !== "none")
+  .catch(() => false);
 const skills: Record<string, unknown> = { toggleVisible, visiblePillsBefore: await visibleCount(".skills-flat__pill") };
 report["skills"] = skills;
 if (toggleVisible) {

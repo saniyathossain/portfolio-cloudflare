@@ -22,7 +22,8 @@ export default tseslint.config(
   {
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
-      "id-length": ["error", { min: 2, exceptions: ["_"] }],
+      // Properties are exempt: they mirror JSON, DOM and Cloudflare field names.
+      "id-length": ["error", { min: 3, properties: "never", exceptions: ["_", "id", "ip", "os", "to", "on"] }],
       "@typescript-eslint/naming-convention": [
         "error",
         { selector: "default", format: ["camelCase"] },
@@ -32,6 +33,7 @@ export default tseslint.config(
         { selector: "variable", modifiers: ["destructured"], format: null },
         { selector: "parameter", format: ["camelCase"], leadingUnderscore: "allow" },
         { selector: "typeLike", format: ["PascalCase"] },
+        { selector: "typeParameter", format: ["PascalCase"], custom: { regex: "^T[A-Z][a-z]", match: true } },
         { selector: "enumMember", format: ["PascalCase"] },
         { selector: "objectLiteralProperty", format: null },
         { selector: "typeProperty", format: null },
@@ -40,7 +42,10 @@ export default tseslint.config(
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
       "@typescript-eslint/no-explicit-any": "error",
       "no-nested-ternary": "error",
-      "max-depth": ["error", 3],
+      "max-depth": ["error", 2],
+      "max-lines-per-function": ["error", { max: 80, skipBlankLines: true, skipComments: true }],
+      "no-else-return": ["error", { allowElseIf: false }],
+      "no-lonely-if": "error",
       complexity: ["error", 10],
       "no-shadow": "off",
       "@typescript-eslint/no-shadow": "error",
@@ -55,5 +60,7 @@ export default tseslint.config(
     files: ["**/*.astro"],
     rules: { "@typescript-eslint/no-unsafe-return": "off", "@typescript-eslint/no-unsafe-assignment": "off" },
   },
+  // One describe() callback, and one .map() over a section's markup, are lists and not logic.
+  { files: ["tests/**", "**/*.astro"], rules: { "max-lines-per-function": "off" } },
   { files: ["**/*.mjs", "**/*.config.*"], extends: [tseslint.configs.disableTypeChecked] },
 );

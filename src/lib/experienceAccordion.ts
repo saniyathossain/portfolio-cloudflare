@@ -1,5 +1,7 @@
 /** Accordion bookkeeping for the Experience section — pure, so it can be unit-tested without a DOM. */
 
+import { AccordionAction } from "../enums/AccordionAction";
+
 const ROLE_PANEL_ID_PREFIX = "exp-panel-";
 const ROLE_BODY_ID_PREFIX = "exp-body-";
 
@@ -15,17 +17,17 @@ export const INITIAL_ROLE_STATE: RoleAccordionState = { isOpen: false, hasOpened
 export interface RoleToggleStep {
   /** The state to apply immediately. */
   readonly next: RoleAccordionState;
-  readonly direction: "open" | "close";
+  readonly action: AccordionAction;
   /** The body is not mounted yet and must be before the open height is measured. */
   readonly needsBodyMount: boolean;
 }
 
 /** What one click on a role row does, given its current state. */
 export function planRoleToggle(current: RoleAccordionState): RoleToggleStep {
-  if (current.isOpen) return { next: current, direction: "close", needsBodyMount: false };
+  if (current.isOpen) return { next: current, action: AccordionAction.Close, needsBodyMount: false };
   return {
     next: { isOpen: true, hasOpenedOnce: true },
-    direction: "open",
+    action: AccordionAction.Open,
     needsBodyMount: !current.hasOpenedOnce,
   };
 }

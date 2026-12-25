@@ -1,11 +1,8 @@
 /**
- * Portfolio service worker — cache-first assets, network-first shell, offline page as the last resort.
- * Built by scripts/build-client.mjs straight to public/sw.js (the worker must live at the site root).
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
+ * Service worker: cache-first assets, network-first shell, offline page as the last resort. Built by
+ * scripts/build-client.ts to public/sw.js: the worker must live at the site root.
  */
+import { DEFERRED_SCRIPTS, EARLY_SCRIPTS, MOTION_SCRIPT, POINTER_SCRIPTS } from "./lib/pageScripts";
 
 /** The few service-worker globals used here (the page tsconfig carries the DOM lib, not WebWorker). */
 interface ExtendableEventLike extends Event {
@@ -25,13 +22,21 @@ interface WorkerScope {
 
 const worker = self as unknown as WorkerScope;
 
-const CACHE_VERSION = "913a30e453bf"; // stamped by scripts/hash-sw.js on every ./build.sh — do not hand-edit
+const CACHE_VERSION = "600aaf296813"; // stamped by scripts/hash-sw.js on every ./build.sh — do not hand-edit
 const OFFLINE_PAGE_URL = "/errors/offline/";
-const SHELL_URLS = ["/", "/index.html", OFFLINE_PAGE_URL];
+const HOME_URL = "/";
+const IMMUTABLE_PREFIXES = ["/assets/", "/_astro/"] as const;
+/** Local modules, stylesheets, scripts and fonts named in the home page's HTML. */
+const ASSET_URL_PATTERN = /["'(](\/(?:_astro|assets\/(?:css|js|fonts))\/[^"'()\s<>]+)/g;
+const VERSION_PATTERN = /boot\.min\.js(\?v=[^"']+)/;
 const SERVICE_UNAVAILABLE = 503;
 
 function plainTextOffline(message: string): Response {
-  return new Response(message, { status: SERVICE_UNAVAILABLE, statusText: "Service Unavailable", headers: { "Content-Type": "text/plain" } });
+  return new Response(message, {
+    status: SERVICE_UNAVAILABLE,
+    statusText: "Service Unavailable",
+    headers: { "Content-Type": "text/plain" },
+  });
 }
 
 async function remember(request: Request, response: Response): Promise<void> {
@@ -49,24 +54,23 @@ async function cacheFirst(request: Request): Promise<Response> {
 }
 
 async function networkFirst(request: Request): Promise<Response> {
+  const isPage = request.mode === "navigate";
   try {
     const response = await fetch(request);
     await remember(request, response);
     return response;
   } catch {
-    const fallback = (await caches.match(request)) ?? (await caches.match("/index.html"));
+    const fallback = (await caches.match(request)) ?? (isPage ? await caches.match(HOME_URL) : undefined);
     if (fallback) return fallback;
-    // Nothing cached yet (the very first load happens offline, or this fetch raced an activate() that just wiped old
-    // caches on a fresh CACHE_VERSION) — a fetch handler must never resolve to undefined; Chrome renders that as "This
-    // site can't be reached" with no page to retry from. Serve the offline page (precached on install); plain text is
-    // the last resort if even that was never cached.
+    if (!isPage) return plainTextOffline("Offline and not cached.");
+    // Serve the offline page (precached on install); plain text is the last resort if even that was never cached.
     const offlinePage = await caches.match(OFFLINE_PAGE_URL);
     return offlinePage ?? plainTextOffline("Offline and nothing cached yet — reconnect and reload.");
   }
 }
 
-// Any other page navigation (a deep link, a typo): network first, then a previously visited copy, then the offline
-// page — never the browser's generic "can't be reached" screen.
+// Any other page navigation (a deep link, a typo): network first, then a previously visited copy, then the offline page
+// — never the browser's generic "can't be reached" screen.
 async function navigationWithOfflinePage(request: Request): Promise<Response> {
   try {
     const response = await fetch(request);
@@ -83,18 +87,36 @@ type Strategy = (request: Request) => Promise<Response>;
 /** Which strategy answers a same-origin GET, or undefined to let the browser handle it. */
 function strategyFor(url: URL, request: Request): Strategy | undefined {
   const { pathname } = url;
-  const isFirstPartyScript = pathname.startsWith("/assets/js/") && pathname.endsWith(".js") && !pathname.includes("/vendor/");
+  const isFirstPartyScript =
+    pathname.startsWith("/assets/js/") && pathname.endsWith(".js") && !pathname.includes("/vendor/");
   if (isFirstPartyScript || pathname.startsWith("/assets/css/")) return networkFirst;
   // portfolio.json must stay fresh for feature-flag toggles — never cache-first under /assets/.
   if (pathname.endsWith("/portfolio.json")) return networkFirst;
-  if (pathname.startsWith("/assets/")) return cacheFirst;
-  if (pathname === "/" || pathname === "/index.html") return networkFirst;
+  if (IMMUTABLE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return cacheFirst;
+  if (pathname === HOME_URL) return networkFirst;
   return request.mode === "navigate" ? navigationWithOfflinePage : undefined;
+}
+
+/** Everything the home page needs, read from its own HTML plus the bundles boot.ts adds. */
+function pageAssets(html: string): string[] {
+  const version = VERSION_PATTERN.exec(html)?.[1] ?? "";
+  const booted = [...EARLY_SCRIPTS, ...DEFERRED_SCRIPTS, MOTION_SCRIPT, ...POINTER_SCRIPTS].map((url) => url + version);
+  const named = [...html.matchAll(ASSET_URL_PATTERN)].map(([, url = ""]) => url.replaceAll("&amp;", "&"));
+  return [...new Set([...named, ...booted])];
+}
+
+/** One missing file must not lose the rest, so every entry is stored on its own. */
+async function precache(): Promise<void> {
+  const cache = await caches.open(CACHE_VERSION);
+  const store = (url: string) => cache.add(url).catch(() => undefined);
+  await Promise.all([store(HOME_URL), store(OFFLINE_PAGE_URL)]);
+  const home = await cache.match(HOME_URL);
+  if (home) await Promise.all(pageAssets(await home.text()).map(store));
 }
 
 worker.addEventListener("install", (event) => {
   void worker.skipWaiting();
-  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(SHELL_URLS).catch(() => undefined)));
+  event.waitUntil(precache());
 });
 
 worker.addEventListener("activate", (event) => {

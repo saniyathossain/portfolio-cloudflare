@@ -1,3 +1,4 @@
+import { SecurityEventName } from "../../enums/SecurityEventName";
 import { ApiErrorCode } from "../../enums/ApiErrorCode";
 import { EnvVar } from "../../enums/EnvVar";
 import { HttpStatus } from "../../enums/HttpStatus";
@@ -11,7 +12,7 @@ import type { Logger } from "../logging/Logger";
 import type { ContactSubmissionRepository } from "../repositories/ContactSubmissionRepository";
 import { parseContactPayload, type ContactSubmission } from "../security/contactPayload";
 import { isSameOriginRequest } from "../security/originGuard";
-import { createRateLimiter, type RateDecision, type RateLimiter } from "../security/rateLimiter";
+import { createRateLimiter, type RateDecision, type RateLimiter, type MemoryCounters } from "../security/rateLimiter";
 import { logSecurityEvent } from "../security/securityEvents";
 import type { ClientProfileService } from "../services/ClientProfileService";
 import type { ContactNotifier } from "../services/ContactNotifier";
@@ -43,7 +44,7 @@ export interface SubmitContactDependencies {
   readonly clientProfiles: ClientProfileService;
   readonly turnstile: TurnstileVerifier;
   /** Isolate-local counters, used when neither the rate-limit binding nor KV is available. */
-  readonly memoryCounters: Map<string, number>;
+  readonly memoryCounters: MemoryCounters;
   /** Built per request because both depend on the environment and the request logger. */
   readonly createRepository: (
     environment: WorkerEnvironment,
@@ -54,9 +55,8 @@ export interface SubmitContactDependencies {
 }
 
 /**
- * `POST /api/contact`: refuse cheap-to-detect bad requests first, then read and validate the body, screen it
- * (rate limit, honeypot, CAPTCHA), store it and notify. Every exit logs one structured line and answers a short
- * machine-readable code; details stay in the log.
+ * `POST /api/contact`: refuse cheap-to-detect bad requests first, then read and validate the body, screen it (rate
+ * limit, honeypot, CAPTCHA), store it and notify.
  */
 export class SubmitContactAction {
   constructor(private readonly dependencies: SubmitContactDependencies) {}
@@ -92,6 +92,7 @@ export class SubmitContactAction {
     };
     const kvStored = await this.dependencies.createRepository(environment, config, context.logger).save(record);
     const emailed = await this.dependencies.createNotifier(environment, context.logger).notify(submission);
+    if (!kvStored && !emailed) return this.undelivered(context);
     return context.finish(
       HttpStatus.Ok,
       { ok: true, emailed },
@@ -104,6 +105,16 @@ export class SubmitContactAction {
         emailed,
       },
     );
+  }
+
+  /** Neither stored nor mailed: say so, so the form shows the email address instead of a false "received". */
+  private undelivered(context: Exchange): Response {
+    context.logger.error({
+      event: "contact_undelivered",
+      location: "SubmitContactAction.execute",
+      reason: "no CONTACT_KV or CONTACT_EMAIL binding accepted the submission",
+    });
+    return context.finish(HttpStatus.ServiceUnavailable, { error: ApiErrorCode.Undelivered });
   }
 
   private openExchange(
@@ -122,7 +133,7 @@ export class SubmitContactAction {
       config,
       logger: contactLogger,
       meta,
-      limiter: createRateLimiter(environment, memoryCounters),
+      limiter: createRateLimiter(environment, memoryCounters, config.abuseProtection.ipv6PrefixGroups),
       finish: (status, body, extra = {}, headers = {}) => {
         logApiAccess(contactLogger, {
           status,
@@ -152,7 +163,7 @@ export class SubmitContactAction {
     }
     if (isSameOriginRequest(request)) return undefined;
     logSecurityEvent(logger, request, {
-      event: "cross_origin_post_blocked",
+      event: SecurityEventName.CrossOriginPostBlocked,
       severity: SecuritySeverity.High,
       reason: "Origin / Sec-Fetch-Site says the POST came from another site",
     });
@@ -168,7 +179,7 @@ export class SubmitContactAction {
   private rateLimited(context: Exchange, decision: RateDecision): Response {
     const { limit, windowSeconds } = context.config.rateLimits.contact;
     logSecurityEvent(context.logger, context.request, {
-      event: "rate_limit_exceeded",
+      event: SecurityEventName.RateLimitExceeded,
       severity: SecuritySeverity.Medium,
       reason: `more than ${limit} submissions per ${windowSeconds}s`,
       detail: { scope: "contact" },
@@ -189,7 +200,7 @@ export class SubmitContactAction {
     const rawBody = await readBoundedText(context.request, config.limits.maxContactBodyBytes);
     if (rawBody === undefined) {
       logSecurityEvent(context.logger, context.request, {
-        event: "oversized_body_blocked",
+        event: SecurityEventName.OversizedBodyBlocked,
         severity: SecuritySeverity.Medium,
         reason: `body larger than ${config.limits.maxContactBodyBytes} bytes`,
       });
@@ -231,7 +242,7 @@ export class SubmitContactAction {
     const { config } = context;
     await context.limiter.consume("contact", context.meta.ip, config.rateLimits.contact);
     logSecurityEvent(context.logger, context.request, {
-      event: "honeypot_triggered",
+      event: SecurityEventName.HoneypotTriggered,
       severity: SecuritySeverity.Medium,
       reason: "hidden form field was filled in",
       detail: { field: config.honeypotField },
@@ -244,9 +255,8 @@ export class SubmitContactAction {
   }
 
   /**
-   * Counts the validated submission against the limit, then runs the CAPTCHA once a Turnstile secret is configured
-   * (so the form works before setup). `turnstile_configured` is logged on every accepted submission so an unset
-   * secret — CAPTCHA silently off — is visible in the logs instead of a gap nobody notices until it is abused.
+   * Counts the validated submission against the limit, then runs the CAPTCHA once a Turnstile secret is configured (so
+   * the form works before setup).
    */
   private async screen(context: Exchange, submission: ContactSubmission): Promise<Step<{ turnstile: string }>> {
     const decision = await context.limiter.consume("contact", context.meta.ip, context.config.rateLimits.contact);
@@ -254,11 +264,12 @@ export class SubmitContactAction {
 
     const secret = context.environment[EnvVar.TurnstileSecret];
     if (typeof secret !== "string" || secret === "") return { turnstile: "skipped" };
-    if (await this.dependencies.turnstile.verify(secret, submission.token, context.meta.ip, context.logger))
-      {return { turnstile: "passed" };}
+    if (await this.dependencies.turnstile.verify(secret, submission.token, context.meta.ip, context.logger)) {
+      return { turnstile: "passed" };
+    }
 
     logSecurityEvent(context.logger, context.request, {
-      event: "captcha_failed",
+      event: SecurityEventName.CaptchaFailed,
       severity: SecuritySeverity.Medium,
       reason: "Turnstile rejected the token (bot, expired or missing)",
     });

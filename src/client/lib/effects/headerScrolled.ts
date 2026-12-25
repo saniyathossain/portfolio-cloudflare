@@ -2,7 +2,7 @@ const SCROLLED_CLASS = "is-scrolled";
 
 /**
  * Header glass intensifies once it floats over page content (past the very top): toggles `is-scrolled` directly on the
- * `.glass-pill`. rAF-coalesced — one threshold check per frame, not one per scroll event.
+ * `.glass-pill`.
  */
 export function setupHeaderScrolled(header: Element, thresholdPx: number): void {
   let frame = 0;

@@ -1,11 +1,7 @@
 /**
- * First-visit flash guard check. The full stylesheet is held back (like a cold, slow first load) and the page is
- * inspected in that window:
- *   1. html.css-pending is set;
- *   2. every server-rendered block that is not covered by the inline critical CSS is hidden;
- *   3. no icon is oversized (an unsized inline SVG renders ~300 px wide);
- * then, once the stylesheet applies, the guard must lift and everything must be visible again.
- *   BASE=http://127.0.0.1:8803/ DELAY_MS=3000 node scripts/fouc-check.ts   (exit 1 on any failure)
+ * First-visit flash guard check: holds the full stylesheet back and verifies that uncovered blocks are hidden and no
+ * icon is oversized, then that everything shows once it applies.
+ * BASE=http://127.0.0.1:8803/ DELAY_MS=3000 node scripts/fouc-check.ts   (exit 1 on any failure)
  */
 import { launchBrowser, requireEnv, sleep } from "./lib/browser.ts";
 
@@ -25,8 +21,7 @@ const MAX_REPORTED_ICONS = 4;
 const failures: string[] = [];
 const browser = await launchBrowser();
 for (const { label, width, height } of VIEWPORTS) {
-  // A fresh browser context per viewport: no HTTP cache and no service worker left over from the previous run,
-  // either of which would serve the stylesheet instantly and hide the window under test.
+  // A fresh browser context per viewport: a cache or service worker would serve the stylesheet instantly.
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   await page.setViewport({ width, height });
@@ -56,9 +51,13 @@ for (const { label, width, height } of VIEWPORTS) {
     MAX_PLAUSIBLE_ICON_PX,
   );
   if (!pending.isGuardOn) failures.push(`${label}: html.css-pending missing while the stylesheet is pending`);
-  if (pending.visibleGuarded.length) failures.push(`${label}: visible before CSS: ${[...new Set(pending.visibleGuarded)].join(", ")}`);
+  if (pending.visibleGuarded.length) {
+    failures.push(`${label}: visible before CSS: ${[...new Set(pending.visibleGuarded)].join(", ")}`);
+  }
   if (pending.oversizedIcons.length) {
-    failures.push(`${label}: oversized icons before CSS: ${pending.oversizedIcons.slice(0, MAX_REPORTED_ICONS).join("; ")}`);
+    failures.push(
+      `${label}: oversized icons before CSS: ${pending.oversizedIcons.slice(0, MAX_REPORTED_ICONS).join("; ")}`,
+    );
   }
 
   await sleep(DELAY_MS + SETTLE_AFTER_CSS_MS);

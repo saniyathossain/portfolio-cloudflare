@@ -1,9 +1,6 @@
 /**
- * Real-user Web Vitals beacon (docs/aidlc/69). Loaded by boot.ts only when the page carries `<meta name="portfolio-rum">`
- * (build variable RUM_SAMPLE_RATE > 0) and this visitor was sampled. Collects LCP / CLS / INP / FCP / TTFB / TBT with their
- * sections plus device facts, and sends ONE small beacon when the page is hidden or closed. No cookies, no identifiers.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
+ * Real-user Web Vitals beacon (docs/aidlc/69). Loaded by boot.ts only when the page carries `<meta
+ * name="portfolio-rum">` (build variable RUM_SAMPLE_RATE > 0) and this visitor was sampled.
  */
 import { readDevice, readHighEntropyHints, type HighEntropyValues } from "./lib/vitals/device";
 import { VitalsCollector } from "./lib/vitals/collector";
@@ -20,7 +17,9 @@ function readConfig(): RumConfig | undefined {
   if (!content) return undefined;
   try {
     const parsed = JSON.parse(content) as Partial<RumConfig>;
-    return typeof parsed.endpoint === "string" && parsed.endpoint.startsWith("/") ? { endpoint: parsed.endpoint } : undefined;
+    return typeof parsed.endpoint === "string" && parsed.endpoint.startsWith("/")
+      ? { endpoint: parsed.endpoint }
+      : undefined;
   } catch {
     return undefined;
   }
@@ -53,7 +52,12 @@ if (config) {
     });
     // text/plain keeps the beacon a "simple" same-origin request (no preflight); the Worker parses the JSON itself.
     if (!navigator.sendBeacon(config.endpoint, new Blob([body], { type: "text/plain" }))) {
-      void fetch(config.endpoint, { method: "POST", body, keepalive: true, headers: { "Content-Type": "text/plain" } }).catch(() => undefined);
+      void fetch(config.endpoint, {
+        method: "POST",
+        body,
+        keepalive: true,
+        headers: { "Content-Type": "text/plain" },
+      }).catch(() => undefined);
     }
   };
 

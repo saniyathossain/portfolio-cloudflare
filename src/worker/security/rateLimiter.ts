@@ -1,8 +1,12 @@
+import { CounterStore } from "../../enums/CounterStore";
 import type { RateRule } from "../../types/SecurityConfig";
+import { clientNetworkOf } from "../support/clientNetwork";
 
 export interface RateDecision {
   readonly allowed: boolean;
   readonly retryAfterSeconds: number;
+  /** True for the hit that crossed the limit, so a flood is logged once per window and not once per request. */
+  readonly isFirstRefusal: boolean;
 }
 
 /** Cloudflare's Workers Rate Limiting binding (optional; `[[ratelimits]]` in wrangler.toml). */
@@ -10,105 +14,111 @@ interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-interface CounterStore {
+interface SharedCounters {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
 }
 
+/** Isolate-local counters; a plain Map or a BoundedMap. */
+export interface MemoryCounters {
+  get(key: string): number | undefined;
+  set(key: string, value: number): unknown;
+}
+
 export interface RateLimiterEnvironment {
   readonly RATE_LIMITER?: unknown;
-  readonly CONTACT_KV?: CounterStore | undefined;
+  readonly CONTACT_KV?: SharedCounters | undefined;
 }
 
 export interface RateLimiter {
-  /** Counts one hit for `key` in `scope` and says whether it is still within `rule`. Fails open on infrastructure errors. */
-  consume(scope: string, key: string, rule: RateRule): Promise<RateDecision>;
-  /** Reads the count without incrementing — used to refuse a locked-out client before doing any work. */
-  peek(scope: string, key: string, rule: RateRule): Promise<RateDecision>;
+  /** Counts one hit for `clientIp` in `scope` and says whether it is still within `rule`. */
+  consume(scope: string, clientIp: string, rule: RateRule): Promise<RateDecision>;
+  /** Reads the count without incrementing: used to refuse a locked-out client before doing any work. */
+  peek(scope: string, clientIp: string, rule: RateRule): Promise<RateDecision>;
 }
 
 const KV_MINIMUM_TTL_SECONDS = 60;
-const FAIL_OPEN: RateDecision = { allowed: true, retryAfterSeconds: 0 };
+const ALLOWED: RateDecision = { allowed: true, retryAfterSeconds: 0, isFirstRefusal: false };
 
-interface Window {
-  readonly index: number;
+interface CountingWindow {
+  readonly storageKey: string;
   readonly retryAfterSeconds: number;
-}
-
-function currentWindow(rule: RateRule, nowSeconds: number): Window {
-  const index = Math.floor(nowSeconds / rule.windowSeconds);
-  return { index, retryAfterSeconds: (index + 1) * rule.windowSeconds - nowSeconds };
 }
 
 function isBinding(value: unknown): value is RateLimitBinding {
   return typeof value === "object" && value !== null && typeof (value as RateLimitBinding).limit === "function";
 }
 
+/** Infrastructure errors (KV down, daily quota used up) fall back to what this isolate knows. */
+async function valueOr<TValue>(fallback: TValue, read: () => Promise<TValue>): Promise<TValue> {
+  try {
+    return await read();
+  } catch {
+    return fallback;
+  }
+}
+
 /**
- * Fixed-window counters. Order of preference: the Workers Rate Limiting binding (atomic, no KV writes), then a
- * per-isolate memory map (free, best-effort), upgraded to KV when `durable` so a limit survives isolate recycling.
- * KV is eventually consistent, so the KV count is a deterrent for spam bursts — real volumetric DDoS is absorbed
- * by Cloudflare's network and WAF rate-limiting rules (docs/aidlc/57).
+ * Fixed-window counters per client network. Every rule counts in isolate memory; `shared` rules also count in KV and ask
+ * the Workers Rate Limiting binding when it is bound. KV is eventually consistent, so this stops bursts and brute force;
+ * volumetric DDoS is handled by Cloudflare before the Worker runs (docs/aidlc/57, 77).
  */
 export function createRateLimiter(
   environment: RateLimiterEnvironment,
-  memory: Map<string, number>,
+  memory: MemoryCounters,
+  ipv6PrefixGroups: number,
   clock: () => number = () => Date.now(),
 ): RateLimiter {
-  const counterKey = (scope: string, key: string, windowIndex: number) => `rl:${scope}:${key}:${windowIndex}`;
+  function windowFor(scope: string, clientIp: string, rule: RateRule): CountingWindow {
+    const nowSeconds = clock() / 1000;
+    const index = Math.floor(nowSeconds / rule.windowSeconds);
+    return {
+      storageKey: `rl:${scope}:${clientNetworkOf(clientIp, ipv6PrefixGroups)}:${index}`,
+      retryAfterSeconds: Math.max(1, Math.ceil((index + 1) * rule.windowSeconds - nowSeconds)),
+    };
+  }
 
-  async function readCount(storageKey: string): Promise<number> {
-    const kv = environment.CONTACT_KV;
-    if (!kv) return memory.get(storageKey) ?? 0;
-    return Number((await kv.get(storageKey)) ?? 0);
+  const sharedCountersFor = (rule: RateRule): SharedCounters | undefined =>
+    rule.store === CounterStore.Shared ? environment.CONTACT_KV : undefined;
+
+  async function readCount(storageKey: string, rule: RateRule): Promise<number> {
+    const localCount = memory.get(storageKey) ?? 0;
+    const shared = sharedCountersFor(rule);
+    if (!shared) return localCount;
+    return valueOr(localCount, async () => Math.max(localCount, Number((await shared.get(storageKey)) ?? 0)));
   }
 
   async function writeCount(storageKey: string, count: number, rule: RateRule): Promise<void> {
-    const kv = environment.CONTACT_KV;
-    if (!kv) {
-      memory.set(storageKey, count);
-      pruneMemory(memory);
-      return;
-    }
-    await kv.put(storageKey, String(count), { expirationTtl: Math.max(rule.windowSeconds, KV_MINIMUM_TTL_SECONDS) });
+    memory.set(storageKey, count);
+    const shared = sharedCountersFor(rule);
+    // Once a client is over the limit the stored count already refuses it; more writes would only burn the KV quota.
+    if (!shared || count > rule.limit + 1) return;
+    const expirationTtl = Math.max(rule.windowSeconds, KV_MINIMUM_TTL_SECONDS);
+    await valueOr(undefined, () => shared.put(storageKey, String(count), { expirationTtl }));
+  }
+
+  async function isRefusedByBinding(scope: string, clientIp: string, rule: RateRule): Promise<boolean> {
+    const binding = environment.RATE_LIMITER;
+    if (rule.store !== CounterStore.Shared || !isBinding(binding)) return false;
+    const key = `${scope}:${clientNetworkOf(clientIp, ipv6PrefixGroups)}`;
+    return valueOr(false, async () => !(await binding.limit({ key })).success);
   }
 
   return {
-    async consume(scope, key, rule) {
-      if (!key) return FAIL_OPEN;
-      const binding = environment.RATE_LIMITER;
-      try {
-        if (isBinding(binding)) {
-          const { success } = await binding.limit({ key: `${scope}:${key}` });
-          return { allowed: success, retryAfterSeconds: success ? 0 : rule.windowSeconds };
-        }
-        const window = currentWindow(rule, clock() / 1000);
-        const storageKey = counterKey(scope, key, window.index);
-        const count = (await readCount(storageKey)) + 1;
-        await writeCount(storageKey, count, rule);
-        return { allowed: count <= rule.limit, retryAfterSeconds: count <= rule.limit ? 0 : window.retryAfterSeconds };
-      } catch {
-        return FAIL_OPEN;
-      }
+    async consume(scope, clientIp, rule) {
+      if (!clientIp) return ALLOWED;
+      const { storageKey, retryAfterSeconds } = windowFor(scope, clientIp, rule);
+      const count = (await readCount(storageKey, rule)) + 1;
+      const isRefused = count > rule.limit || (await isRefusedByBinding(scope, clientIp, rule));
+      // The binding cannot be read back, so its refusal is stored as a full counter: that is what peek() sees.
+      await writeCount(storageKey, isRefused ? Math.max(count, rule.limit) : count, rule);
+      return isRefused ? { allowed: false, retryAfterSeconds, isFirstRefusal: count <= rule.limit + 1 } : ALLOWED;
     },
-    async peek(scope, key, rule) {
-      if (!key) return FAIL_OPEN;
-      try {
-        const window = currentWindow(rule, clock() / 1000);
-        const count = await readCount(counterKey(scope, key, window.index));
-        return { allowed: count < rule.limit, retryAfterSeconds: count < rule.limit ? 0 : window.retryAfterSeconds };
-      } catch {
-        return FAIL_OPEN;
-      }
+    async peek(scope, clientIp, rule) {
+      if (!clientIp) return ALLOWED;
+      const { storageKey, retryAfterSeconds } = windowFor(scope, clientIp, rule);
+      const count = await readCount(storageKey, rule);
+      return count < rule.limit ? ALLOWED : { allowed: false, retryAfterSeconds, isFirstRefusal: false };
     },
   };
-}
-
-const MEMORY_LIMIT = 5000;
-
-/** Keeps the isolate-local map bounded so an attacker rotating IPs cannot grow it without limit. */
-function pruneMemory(memory: Map<string, number>): void {
-  if (memory.size <= MEMORY_LIMIT) return;
-  const oldest = memory.keys().next();
-  if (!oldest.done) memory.delete(oldest.value);
 }

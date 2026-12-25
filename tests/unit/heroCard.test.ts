@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SwapDirection } from "../../src/enums/SwapDirection";
 import { stepIndex, swapDirectionOf, resolveTintName } from "../../src/lib/heroCard";
 
 const tintNames = ["accent", "primary", "blue"];
@@ -16,8 +17,8 @@ describe("stepIndex", () => {
 
 describe("swapDirectionOf", () => {
   it("maps sign to direction", () => {
-    expect(swapDirectionOf(1)).toBe("next");
-    expect(swapDirectionOf(-1)).toBe("prev");
+    expect(swapDirectionOf(1)).toBe(SwapDirection.Next);
+    expect(swapDirectionOf(-1)).toBe(SwapDirection.Previous);
   });
 });
 

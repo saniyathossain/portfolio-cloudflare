@@ -14,10 +14,7 @@ export interface LoggerOptions extends SanitizeOptions {
   readonly clock?: () => Date;
 }
 
-/**
- * Builds 5W records and hands them to a channel without ever blocking or throwing.
- * Writes are collected so the Worker can `ctx.waitUntil(logger.drain())` and answer the visitor first.
- */
+/** Builds 5W records and hands them to a channel without ever blocking or throwing. */
 export class Logger {
   private readonly pendingWrites: Promise<void>[];
 

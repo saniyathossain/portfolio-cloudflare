@@ -1,5 +1,4 @@
-/** Artisan-style status lines shared by the build scripts (docs/aidlc/54 §6): a level badge, then the message.
- *  Colour is applied only on a TTY with NO_COLOR unset. */
+/** Artisan-style status lines shared by the build scripts (docs/aidlc/54 §6): a level badge, then the message. */
 const ANSI_RESET = "\u001b[0m";
 const BADGE_WIDTH = 5;
 

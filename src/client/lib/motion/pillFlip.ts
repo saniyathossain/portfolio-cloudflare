@@ -1,26 +1,6 @@
 /**
- * Icon→label hover reveal, smoothed with FLIP (First, Last, Invert, Play). The label is an IN-FLOW grid column that
- * flips 0fr→1fr the instant a pill gets .is-open, so the flex row reflows to its final layout in a single frame (no
- * per-frame line-break juggle); flipRow() then animates that reflow — snapshot EVERY pill's position First, toggle
- * .is-open and read Last, Invert each moved pill back with a transform, and Play to identity next frame, so neighbours
- * (and the opening pill itself, if it wraps) glide to their new spots instead of teleporting.
- *
- * CRITICAL — anti-oscillation. Open/switch is driven ONLY by real pointer *movement* (pointermove), never by
- * pointerover/pointerout. At narrow widths a growing pill can wrap to the next line and relocate out from under a
- * STATIONARY cursor; Chromium then fires pointerout on that layout-induced hit-target change, and a pointerout-driven
- * close would collapse→return→reopen→wrap forever (the Chrome "juggle"). A relocating pill under a still cursor fires NO
- * pointermove, so it can never open or close anything — the loop is impossible by construction, in every browser.
- *
- * Close policy (hybrid, tuned for 3-row skills-flat wrap):
- *  - elementFromPoint(clientX, clientY) — not event.target — so FLIP transforms don't mis-hit.
- *  - Stay open while the pointer is inside the open pill's bounds (expanded label included).
- *  - Leave the .pill-row entirely → close immediately.
- *  - Row gap / trailing whitespace → debounced close, deferred while a FLIP is still running.
- * Desktop-pointer-only via canEnhance; touch / reduced-motion show the static in-flow labels from CSS.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
+ * Label reveal smoothed with FLIP. Opens on real pointer movement only: pointerover also fires when a reflow slides a
+ * pill under a still pointer.
  */
 import { motionEnvironment } from "./environment";
 import type { ReflowPanelController } from "./pillReflow";
@@ -63,13 +43,7 @@ function inPillRow(element: HTMLElement): boolean {
   return element.parentElement?.classList.contains("pill-row") ?? false;
 }
 
-/**
- * The row's own [data-stagger] scroll-reveal drives each pill's transform via a CSS transition (styles.css
- * .pill-row[data-stagger] .brand-pill). flipRow() ALSO writes pill.style.transform directly (inline style always wins
- * over a CSS transition), so opening a pill mid-reveal would clobber the stagger-in animation — visible stutter, worse
- * on slow devices where the reveal window stays open longer relative to how fast a pointer can reach the row. Skip FLIP
- * entirely while the row hasn't finished revealing; the pointer can still re-trigger it once settled.
- */
+/** Wait for the row's own stagger reveal: it drives the same transform. */
 function stillRevealing(row: HTMLElement): boolean {
   return row.hasAttribute("data-stagger") && !row.classList.contains("is-visible");
 }
@@ -94,9 +68,13 @@ class PillFlipController {
   }
 
   bind(): void {
-    document.addEventListener("pointermove", (event) => {
-      this.onMove(event);
-    }, { passive: true });
+    document.addEventListener(
+      "pointermove",
+      (event) => {
+        this.onMove(event);
+      },
+      { passive: true },
+    );
 
     // Keyboard: focus opens, blur closes. Focus never moves under a stationary cursor, so no loop.
     document.addEventListener("focusin", (event) => {
@@ -139,8 +117,7 @@ class PillFlipController {
     row.classList.add("is-pill-moving");
     // FIRST — current visual positions (include any in-flight transforms from a prior interrupt).
     const first = pills.map((pill) => pill.getBoundingClientRect());
-    // Clear in-flight transforms so LAST is measured against the clean final layout. No paint happens between here and
-    // the Invert below (all synchronous), so this never flashes.
+    // Clear in-flight transforms so the last layout is measured clean. All synchronous, so nothing flashes.
     pills.forEach((pill) => {
       pill.style.transition = "none";
       pill.style.transform = "none";
@@ -157,9 +134,7 @@ class PillFlipController {
   }
 
   /**
-   * GROW — the shell reflows to its final width in one frame (that is what makes the FLIP cheap), so wipe it open from
-   * its old right edge instead of letting it snap: a compositor-friendly clip-path that starts `grewBy` px short on the
-   * right and ends unclipped (-24px keeps the soft shadow visible).
+   * Grow: the shell takes its final width in one frame, so it is wiped open from its old right edge with clip-path.
    */
   private growClip(pills: HTMLElement[], first: DOMRect[], last: DOMRect[], durationMs: number): void {
     pills.forEach((pill, index) => {
@@ -169,10 +144,7 @@ class PillFlipController {
       const grewBy = Math.round(lastRect.width - firstRect.width);
       if (grewBy <= 2 || !("animate" in pill)) return;
       pill.animate(
-        [
-          { clipPath: `inset(-24px ${grewBy}px -24px -24px)` },
-          { clipPath: "inset(-24px -24px -24px -24px)" },
-        ],
+        [{ clipPath: `inset(-24px ${grewBy}px -24px -24px)` }, { clipPath: "inset(-24px -24px -24px -24px)" }],
         { duration: durationMs, easing: this.ease },
       );
     });

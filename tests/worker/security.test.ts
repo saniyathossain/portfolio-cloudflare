@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rawSecurity from "../../src/content/security.json";
+import { CounterStore } from "../../src/enums/CounterStore";
 import { securitySchema } from "../../src/schemas/securitySchema";
 import { parseContactPayload, toHeaderSafeName, toSingleLine } from "../../src/worker/security/contactPayload";
 import { buildSecurityHeaders, CSP_REPORT_PATH } from "../../src/worker/security/headers";
@@ -85,10 +86,10 @@ describe("origin guard", () => {
 });
 
 describe("rate limiter", () => {
-  const rule = { limit: 2, windowSeconds: 60 };
+  const rule = { limit: 2, windowSeconds: 60, store: CounterStore.Shared };
   it("allows up to the limit then blocks, per key, and rolls over with the window", async () => {
     let now = 1_000_000;
-    const limiter = createRateLimiter({}, new Map(), () => now);
+    const limiter = createRateLimiter({}, new Map(), 4, () => now);
     expect((await limiter.consume("contact", "1.1.1.1", rule)).allowed).toBe(true);
     expect((await limiter.consume("contact", "1.1.1.1", rule)).allowed).toBe(true);
     const blocked = await limiter.consume("contact", "1.1.1.1", rule);
@@ -100,7 +101,7 @@ describe("rate limiter", () => {
   });
 
   it("peek does not count, and an empty key or a failing store fails open", async () => {
-    const limiter = createRateLimiter({}, new Map());
+    const limiter = createRateLimiter({}, new Map(), 4);
     await limiter.consume("admin", "9.9.9.9", rule);
     await limiter.consume("admin", "9.9.9.9", rule);
     expect((await limiter.peek("admin", "9.9.9.9", rule)).allowed).toBe(false);
@@ -113,16 +114,19 @@ describe("rate limiter", () => {
         },
       },
       new Map(),
+      4,
     );
     expect((await broken.consume("contact", "3.3.3.3", rule)).allowed).toBe(true);
   });
 
-  it("prefers the Workers rate-limit binding when present", async () => {
+  it("also refuses when the Workers rate-limit binding does", async () => {
     const limiter = createRateLimiter(
       { RATE_LIMITER: { limit: () => Promise.resolve({ success: false }) } },
       new Map(),
+      4,
     );
     expect((await limiter.consume("contact", "4.4.4.4", rule)).allowed).toBe(false);
+    expect((await limiter.peek("contact", "4.4.4.4", rule)).allowed).toBe(false);
   });
 });
 
@@ -133,8 +137,9 @@ describe("contact payload", () => {
   });
 
   it("rejects non-object bodies and coerces nothing", () => {
-    for (const body of [null, "x", 5, [], undefined])
-      {expect(parseContactPayload(body, config)).toMatchObject({ valid: false, error: "bad_payload" });}
+    for (const body of [null, "x", 5, [], undefined]) {
+      expect(parseContactPayload(body, config)).toMatchObject({ valid: false, error: "bad_payload" });
+    }
     expect(parseContactPayload({ ...valid, name: { nested: 1 } }, config)).toMatchObject({
       valid: false,
       error: "missing_fields",

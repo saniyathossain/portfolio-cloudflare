@@ -3,6 +3,7 @@ import rawSecurity from "../../content/security.json";
 import type { ClientSignatures } from "../../types/ClientSignatures";
 import type { SecurityConfig } from "../../types/SecurityConfig";
 import { EnvironmentConfigResolver } from "../config/EnvironmentConfigResolver";
+import { AbuseShield } from "../security/AbuseShield";
 import { createRequestGuard, type RequestGuard } from "../security/requestGuard";
 import { ClientHintsReader } from "../services/ClientHintsReader";
 import { ClientProfileService } from "../services/ClientProfileService";
@@ -15,14 +16,14 @@ export interface SecurityServices {
   /** Layers the Worker variables (MAX_*, RATE_LIMIT_*, …) over the JSON policy, once per environment. */
   readonly configResolver: EnvironmentConfigResolver;
   readonly clientProfiles: ClientProfileService;
+  readonly abuseShield: AbuseShield;
   /** The request guard for a resolved config (compiled once per config object). */
   guardFor(config: SecurityConfig): RequestGuard;
 }
 
 /**
- * Composition root for the Worker's security layer (the Laravel "service provider"): the only place that
- * instantiates services and binds JSON config to them. The JSON files are validated by the Zod schemas in the test
- * suite, so the cast here is a typed contract rather than a guess.
+ * Composition root for the Worker's security layer (the Laravel "service provider"): the only place that instantiates
+ * services and binds JSON config to them.
  */
 export function createSecurityServices(): SecurityServices {
   const baseConfig = rawSecurity as unknown as SecurityConfig;
@@ -36,6 +37,7 @@ export function createSecurityServices(): SecurityServices {
       new ClientHintsReader(),
       new NetworkProfileReader(),
     ),
+    abuseShield: new AbuseShield(),
     guardFor(config) {
       let guard = guards.get(config);
       if (!guard) {

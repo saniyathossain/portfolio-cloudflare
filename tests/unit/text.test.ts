@@ -11,6 +11,7 @@ describe("text helpers", () => {
       '<strong class="exp-highlight">Node.js</strong> and <strong class="exp-highlight">node</strong> &lt;b&gt;',
     );
     expect(highlightTerms("plain <i>", [])).toBe("plain &lt;i&gt;");
+    expect(highlightTerms("a monolithic back end", ["monolith"])).toBe("a monolithic back end");
   });
 
   it("fills known placeholders and keeps unknown ones", () => {

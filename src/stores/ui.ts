@@ -14,10 +14,7 @@ export type ShellStore = MapStore<ShellState>;
 
 const INITIAL_STATE: ShellState = { menuOpen: false, modalOpen: false, menuMounted: false, modalMounted: false };
 
-/**
- * The delegated listener bundle (public/assets/js/actions.min.js) and the Astro island bundle each bundle their own
- * copy of this module, so the single store instance is parked on globalThis under a registered symbol.
- */
+/** actions.min.js and the island bundle each carry a copy of this module, so the one store lives on globalThis. */
 const STORE_KEY = Symbol.for("portfolio.shellStore");
 
 type StoreHolder = Record<symbol, ShellStore | undefined>;

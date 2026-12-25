@@ -1,7 +1,7 @@
 import { articleDateLabel, articleExcerpt, platformIconName, rowTint } from "../../lib/editorial";
 import { fillTemplate } from "../../lib/text";
 import type { Article } from "../../types/Portfolio";
-import { IconSlot } from "./IconSlot";
+import { IconSlot } from "../shared/IconSlot";
 import type { EditorialConfig, EditorialCopy, IconResolver } from "./types";
 
 /** The `data-delay` stagger step (ms) between rows revealing on scroll. */

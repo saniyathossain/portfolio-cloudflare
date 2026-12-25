@@ -1,7 +1,4 @@
-/**
- * Every Worker variable / secret the code reads, in one place. Documented in docs/aidlc/66, `.dev.vars.example` and
- * `wrangler.toml`. Numeric limits override the matching value in src/content/security.json when set and valid.
- */
+/** Every Worker variable / secret the code reads, in one place. */
 export enum EnvVar {
   // Contact delivery
   ContactFrom = "CONTACT_FROM",
@@ -28,6 +25,7 @@ export enum EnvVar {
   // Logging
   LogChannel = "LOG_CHANNEL",
   LogLevel = "LOG_LEVEL",
+  LogFormat = "LOG_FORMAT",
   // Request limits
   MaxUrlLength = "MAX_URL_LENGTH",
   MaxContactBodyBytes = "MAX_CONTACT_BODY_BYTES",
@@ -36,12 +34,22 @@ export enum EnvVar {
   MaxEmailLength = "MAX_EMAIL_LENGTH",
   MaxProjectLength = "MAX_PROJECT_LENGTH",
   // Rate limits (limit = requests per window)
+  RateLimitSiteLimit = "RATE_LIMIT_SITE_LIMIT",
+  RateLimitSiteWindowSeconds = "RATE_LIMIT_SITE_WINDOW_SECONDS",
+  RateLimitApiLimit = "RATE_LIMIT_API_LIMIT",
+  RateLimitApiWindowSeconds = "RATE_LIMIT_API_WINDOW_SECONDS",
   RateLimitContactLimit = "RATE_LIMIT_CONTACT_LIMIT",
   RateLimitContactWindowSeconds = "RATE_LIMIT_CONTACT_WINDOW_SECONDS",
   RateLimitAdminFailureLimit = "RATE_LIMIT_ADMIN_FAILURE_LIMIT",
   RateLimitAdminFailureWindowSeconds = "RATE_LIMIT_ADMIN_FAILURE_WINDOW_SECONDS",
   RateLimitCspReportLimit = "RATE_LIMIT_CSP_REPORT_LIMIT",
   RateLimitCspReportWindowSeconds = "RATE_LIMIT_CSP_REPORT_WINDOW_SECONDS",
+  // Temporary bans
+  AbuseProtection = "ABUSE_PROTECTION",
+  AbuseStrikeLimit = "ABUSE_STRIKE_LIMIT",
+  AbuseStrikeWindowSeconds = "ABUSE_STRIKE_WINDOW_SECONDS",
+  AbuseBanSeconds = "ABUSE_BAN_SECONDS",
+  AbuseMaxBanSeconds = "ABUSE_MAX_BAN_SECONDS",
   // Owner read endpoint
   AdminListDefaultLimit = "ADMIN_LIST_DEFAULT_LIMIT",
   AdminListMaxLimit = "ADMIN_LIST_MAX_LIMIT",

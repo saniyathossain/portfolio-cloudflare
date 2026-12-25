@@ -7,6 +7,10 @@ export enum ApiErrorCode {
   PayloadTooLarge = "payload_too_large",
   BadJson = "bad_json",
   BadPayload = "bad_payload",
+  MissingFields = "missing_fields",
+  TooLong = "too_long",
+  BadEmail = "bad_email",
   CaptchaFailed = "captcha_failed",
+  Undelivered = "undelivered",
   Unauthorized = "unauthorized",
 }

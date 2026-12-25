@@ -1,18 +1,15 @@
 ---
-description: Lumora + Tahoe design tokens, shiny chips, glass, and visual patterns
-globs: public/**/*.{html,css,js}
+description: Design tokens, glass, icon tiles
+globs: public/assets/css/*.css,src/**/*.{astro,tsx}
 alwaysApply: false
 ---
 
-# Design System
+# Design system
 
-- **Palette**: `--ink`, `--accent` / `--accent-bright` (copper), `--primary` (azure), `--surface #f1f0ee`, `--beige` hero eyebrow, `--line`.
-- **Fonts**: `-apple-system`, SF Pro Display/Text, self-hosted Inter fallback — no webfont CDN at runtime.
-- **Section tints**: `#about`, `#services`, `#experience`, … override `--tint`; list rows use `[data-ci]` (blue, teal, purple, orange, …).
-- **Glass**: `.glass-panel`, `.glass-card`, `.hero-card`, `.glass-pill` — `--glass-blur`, `--glass-highlight`, soft-light sheen `::after`.
-- **Shiny chips**: `.icon-chip`, `.service-row__icon`, `.exp-row__icon`, `.point-chip` — **tinted gradient + rim shadow + diagonal gloss** (not backdrop-filter-only neutral pills).
-- **Brand pills**: `.brand-pill` + `.brand-pill--stack` / `--ai`; expand label on hover; brand mono badge with gradient fill.
-- **Hero partners**: `.partner-pill` — frosted pill with logo + company name (simple, readable).
-- **Motion**: `[data-reveal]`, `.blur-reveal`, `--ease-glass`; all animations gated by `prefers-reduced-motion`.
-- **No inline CSS** (no `<style>` blocks, no `style=` attributes) in HTML/Astro/TSX source; styles in `styles.css`, prebuilt `tailwind.css` or `src/styles/*.css` (doc 64).
-- **Effects**: `.beam`, `.sheen`, `.spec` (pointer-tracked highlight) — use sparingly on CTAs/cards.
+Rules and tokens: `docs/design.md`. The ones most often broken:
+
+- One edge per glass element: no border together with an inset ring.
+- Inner corner = outer corner minus the gap.
+- No `backdrop-filter` on anything that scrolls with the page.
+- Icon tiles keep their tinted gradient and gloss; no neutral glass tiles.
+- No `<style>` blocks or `style=` attributes; every animation is gated by `prefers-reduced-motion`.

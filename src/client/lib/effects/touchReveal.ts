@@ -1,52 +1,57 @@
-/**
- * Touch popover + partner-orb. Lives with the app bundle (not motion.js) so reduced-motion still gets tap-toggle and
- * dismissal. Fine-pointer devices keep CSS :hover / :focus-within.
- */
+const OPEN_CLASS = "is-open";
+
+/** Holds at most one open element of its kind. */
+class SingleOpen {
+  private openElement: Element | null = null;
+
+  isOpen(element: Element): boolean {
+    return this.openElement === element;
+  }
+
+  contains(node: Node): boolean {
+    return this.openElement?.contains(node) ?? false;
+  }
+
+  open(element: Element): void {
+    this.close();
+    this.openElement = element;
+    element.classList.add(OPEN_CLASS);
+  }
+
+  close(): void {
+    this.openElement?.classList.remove(OPEN_CLASS);
+    this.openElement = null;
+  }
+}
+
+/** Tap-toggle for popovers and partner orbs. Lives outside motion.js, so it also works under reduced motion. */
 export function setupTouchReveal(): void {
   const touch = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches;
   if (!touch) return;
 
-  let openPopover: Element | null = null;
-  let openOrb: Element | null = null;
-
-  const closePopover = (): void => {
-    if (!openPopover) return;
-    openPopover.classList.remove("is-open");
-    openPopover = null;
-  };
-  const closeOrb = (): void => {
-    if (!openOrb) return;
-    openOrb.classList.remove("is-open");
-    openOrb = null;
-  };
+  const popovers = new SingleOpen();
+  const orbs = new SingleOpen();
   const dismissAll = (): void => {
-    closePopover();
-    closeOrb();
+    popovers.close();
+    orbs.close();
   };
 
   const handleOrbTap = (event: Event, orb: Element): void => {
-    if (openOrb === orb) {
-      closeOrb();
-      return; // second tap — allow navigation
+    if (orbs.isOpen(orb)) {
+      orbs.close();
+      return; // second tap: allow navigation
     }
     event.preventDefault();
-    closePopover();
-    if (openOrb) openOrb.classList.remove("is-open");
-    openOrb = orb;
-    orb.classList.add("is-open");
+    popovers.close();
+    orbs.open(orb);
   };
 
   const handlePopoverTap = (event: Event, popover: Element): void => {
     event.preventDefault();
     event.stopPropagation();
-    closeOrb();
-    if (openPopover === popover) {
-      closePopover();
-      return;
-    }
-    if (openPopover) openPopover.classList.remove("is-open");
-    openPopover = popover;
-    popover.classList.add("is-open");
+    orbs.close();
+    if (popovers.isOpen(popover)) popovers.close();
+    else popovers.open(popover);
   };
 
   document.addEventListener("click", (event) => {
@@ -62,12 +67,8 @@ export function setupTouchReveal(): void {
 
   document.addEventListener(
     "pointerdown",
-    (event) => {
-      if (!openPopover && !openOrb) return;
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (openPopover?.contains(target)) return;
-      if (openOrb?.contains(target)) return;
+    ({ target }) => {
+      if (!(target instanceof Node) || popovers.contains(target) || orbs.contains(target)) return;
       dismissAll();
     },
     true,

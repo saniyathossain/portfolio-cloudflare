@@ -1,7 +1,4 @@
-/**
- * Shapes shared between the browser bundles. Each bundle declares the `window` members it publishes through
- * `declare global { interface Window { … } }`; only types used by more than one file live here.
- */
+/** Shapes shared between the browser bundles. */
 
 /** The word-split / blur crossfade helpers blur-reveal exposes on `window.blurReveal` for late-rendered elements. */
 export interface BlurRevealApi {

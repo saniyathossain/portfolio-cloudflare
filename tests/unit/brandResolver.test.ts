@@ -3,7 +3,7 @@ import { JsonContentRepository } from "../../src/repositories/ContentRepository"
 import { BrandResolver } from "../../src/services/BrandResolver";
 
 const contentRepository = new JsonContentRepository();
-const resolver = new BrandResolver(contentRepository.brands(), contentRepository.ui());
+const resolver = new BrandResolver(contentRepository.brands(), contentRepository.uiConfig());
 
 describe("BrandResolver.distinctByIcon", () => {
   it("drops a stack whose logo already appeared (Laravel Horizon after Laravel, RediSearch after Redis)", () => {
@@ -22,9 +22,15 @@ describe("BrandResolver.distinctByIcon", () => {
 
   it("never leaves two pills with the same icon in any shipped stack or skill list", () => {
     const portfolio = contentRepository.portfolio();
-    const lists = [...portfolio.experiences.map((role) => role.stacks), ...portfolio.skills.map((group) => group.items)];
+    const lists = [
+      ...portfolio.experiences.map((role) => role.stacks),
+      ...portfolio.skills.map((group) => group.items),
+    ];
     for (const list of lists) {
-      const icons = resolver.distinctByIcon(list).map((name) => resolver.resolve(name).iconSrc).filter((icon) => icon !== null);
+      const icons = resolver
+        .distinctByIcon(list)
+        .map((name) => resolver.resolve(name).iconSrc)
+        .filter((icon) => icon !== null);
       expect(new Set(icons).size).toBe(icons.length);
     }
   });

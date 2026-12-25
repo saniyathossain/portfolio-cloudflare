@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 /**
  * Bundles the browser TypeScript in src/client/*.ts into public/assets/js/<name>.min.js (one self-contained IIFE per
- * entry, minified). It replaces the old "hand-written JS → minify-js.js" step for every converted file (docs/aidlc/60).
- * Files under src/client/lib/ are shared modules, not entries. Runs before set-asset-version.ts so the content hash
- * covers the freshly generated bundles.
+ * entry, minified).
  */
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

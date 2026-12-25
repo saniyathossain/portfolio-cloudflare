@@ -1,9 +1,6 @@
 /**
- * Cloudflare Worker entry — a thin adapter: build the request logger, hand the request to the application pipeline,
- * and drain the log writes after the response is on its way.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * Pipeline and layers: src/worker/WorkerApplication.ts (docs/aidlc/57, 58). Policy values: src/content/security.json.
+ * Cloudflare Worker entry — a thin adapter: build the request logger, hand the request to the application pipeline, and
+ * drain the log writes after the response is on its way.
  */
 import { loggingConfig, workerApplication } from "./worker/bootstrap/application";
 import { newRequestId } from "./worker/http/requestId";

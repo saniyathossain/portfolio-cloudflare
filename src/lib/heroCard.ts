@@ -1,6 +1,6 @@
 /** Pure logic for the hero "Now" card carousel (no DOM, no framework). */
 
-export type SwapDirection = "next" | "prev";
+import { SwapDirection } from "../enums/SwapDirection";
 
 /** Wrap-around index step: `direction` is +1 (next) or -1 (previous). */
 export function stepIndex(current: number, direction: number, total: number): number {
@@ -9,7 +9,7 @@ export function stepIndex(current: number, direction: number, total: number): nu
 }
 
 export function swapDirectionOf(direction: number): SwapDirection {
-  return direction > 0 ? "next" : "prev";
+  return direction > 0 ? SwapDirection.Next : SwapDirection.Previous;
 }
 
 /** A card's tint name as written in the CSS (`data-tint`); unknown names fall back to `fallbackTint`. */

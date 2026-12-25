@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/** Generate WebP + PWA icons (via sharp — no ImageMagick/cwebp/sips needed) from the committed master images.
- *  The source JPEGs are treated as immutable masters — never re-encoded in place — so there is no
- *  cumulative generation loss. Derivatives are regenerated only when their source content changes
- *  (tracked in a gitignored img-cache.json), so a no-op build produces no git churn. */
+/**
+ * Generates WebP and PWA icons from the committed masters, which are never re-encoded. Skips sources that did not
+ * change.
+ */
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -18,8 +18,8 @@ const RING_COLOR = "#b15f2c";
 const HERO_WEBP_QUALITY = 82;
 const LOGO_WEBP_QUALITY = 82;
 const HERO_ALIAS_WIDTH = 900; // the plain <img src> fallback is the 900w rendition
-// Face crop rect as fractions of the source so it stays correct if the master photo changes: the head
-// (profile, facing right) sits left-of-center in the 3000x4000 source.
+// Face crop rect as fractions of the source so it stays correct if the master photo changes: the head (profile, facing
+// right) sits left-of-center in the 3000x4000 source.
 const FACE_CROP_SIDE_RATIO = 0.693;
 const FACE_CROP_X_RATIO = 0.067;
 const FACE_CROP_Y_RATIO = 0.13;
@@ -27,31 +27,13 @@ const FAVICON_SVG_SOURCE_PX = 200;
 const FAVICON_SVG_ENCODED_BASE_PX = 100;
 const FAVICON_JPEG_QUALITY = 85;
 
-// ── Hero: responsive WebP srcset + PWA icons, all derived from the immutable master JPEG ───────
-// Widths cover mobile 1x/2x and the desktop 62vw-wide backdrop at 2x, so the browser never has to
-// download more than ~1.5-2x its rendered pixel count (was: always the full 3000x4000 master).
-// 760 added: a 2x-DPR mobile phone (~360-390px CSS width) needs ~720-780px and was jumping straight
-// from 480w past that need to 900w — confirmed via live Lighthouse image-delivery-insight as ~31KB
-// wasted on mobile. (760, not 720: Lighthouse's mobile emulation is 412x1.75dpr = 721px, so a 720w
-// candidate lost the srcset pick by 1px — 760w clears it with margin.)
-// 840 added: the 62vw desktop backdrop at Lighthouse's 1350px desktop preset (DPR 1) renders at
-// 828px — 760w falls short and 900w overshoots by ~30KB (confirmed via live uses-responsive-images).
-// 840w clears the 828px need with margin, same "don't lose the pick by a handful of px" lesson as 760.
+// ── Hero srcset + PWA icons. 760w clears a 2x phone, 840w the 62vw desktop backdrop at 1350px; each has a small margin
+// so the browser does not jump a size.
 const HERO_WIDTHS: readonly number[] = [480, 760, 840, 900, 1300, 1800];
 
-// ── Company/school logos → resized WebP ───────────────────────────────────────
-// Several master PNGs (exported at arbitrary source resolution) were shipped as-is and rendered at
-// 16-28px — e.g. a 512x512 st-joseph.png for a `width="28"` <img>, and a 211x211 motijheel-school.png
-// that happened to be a very poorly-compressed PNG (100KB for 211px). Resize to the largest actual
-// on-page size (28px — index.html's exp-group__logo/edu-row__logo `width` attribute) at ~3.4x retina
-// headroom (96px), then re-encode as WebP. SVG logos (brainstation-23, grameenphone, runnercyberlink)
-// are already vector — left alone. portfolio.json references the .webp output directly; the PNG
-// masters stay as the source of truth — DO NOT delete them as "unused" (a prior cleanup pass did
-// exactly that, since nothing in HTML/CSS/JS references the .png filenames directly — they're only
-// referenced here, as build-time sources; always grep this script too before deleting an asset).
+// ── Company/school logos → resized WebP. The PNG masters are referenced only here: do not delete them as unused.
 const LOGOS_DIR = join(IMG, "logos");
-// 56 (2x the 28px display size; was 96, was 192): PageSpeed image-delivery flagged icddrb-official.webp at 96x88 for a
-// 24-28px slot (6.7 KB wasted). The 16px partner orbs reuse these files and still get 3.5x headroom.
+// Twice the 28px display size.
 const LOGO_MAX_WIDTH = 56;
 const LOGO_PNGS: readonly string[] = [
   "icddrb-official.png",
@@ -79,8 +61,7 @@ async function writeResizedWebp(source: string, destination: string, width: numb
   logDone(`WebP: ${destination} (${width}w)`);
 }
 
-/** Face-centered square crop (full color — no duotone/silhouette treatment), kept lossless in memory.
- *  Crop rect is expressed as fractions of the source so it stays correct if the master photo changes. */
+/** Face-centered square crop (full color — no duotone/silhouette treatment), kept lossless in memory. */
 async function readFaceCrop(source: string): Promise<Buffer | null> {
   if (!existsSync(source)) return null;
   const { width: sourceWidth, height: sourceHeight } = await sharp(source).metadata();
@@ -92,8 +73,7 @@ async function readFaceCrop(source: string): Promise<Buffer | null> {
   return crop;
 }
 
-/** Square PNG favicon fallback, resized from the face crop (OS applies its own icon rounding —
- *  no circle baked in here, matching platform convention for apple-touch/PWA icons). */
+/** Square PNG icon from the face crop; the OS rounds it. */
 async function writeSquareIcon(faceCrop: Buffer, destination: string, sizePx: number): Promise<void> {
   await sharp(faceCrop).resize(sizePx, sizePx).png().toFile(destination);
   logDone(`Favicon: ${destination} (${sizePx}px)`);

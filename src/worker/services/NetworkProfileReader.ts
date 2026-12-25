@@ -62,9 +62,8 @@ function transportOf(edge: CloudflareProperties): Transport {
 }
 
 /**
- * Network identity of the caller. Note what is NOT here and cannot be: a MAC address never leaves the visitor's local
- * network segment (routers rewrite it), so no website, Worker or CDN can see it; the nearest durable identifiers are
- * the IP + ASN, the TLS fingerprint (JA3/JA4) and the client hints.
+ * Network identity of the caller. A MAC address never leaves the local network, so IP + ASN and the TLS fingerprint are
+ * the most durable identifiers.
  */
 export class NetworkProfileReader {
   read(request: Request): NetworkInfo {

@@ -3,8 +3,7 @@ import { ClientHintHeader } from "../../enums/ClientHintHeader";
 const TURNSTILE = "https://challenges.cloudflare.com";
 
 // Opt-in analytics hosts: allowed in the CSP so that IF an id/token is configured in portfolio.json
-// (site.analytics.googleId / cloudflareToken) the injected GA4 / Cloudflare beacon scripts may load. With no id
-// set nothing is injected and no request is made.
+// (site.analytics.googleId / cloudflareToken) the injected GA4 / Cloudflare beacon scripts may load.
 const ANALYTICS_SCRIPT = "https://www.googletagmanager.com https://static.cloudflareinsights.com";
 const ANALYTICS_CONNECT =
   "https://www.google-analytics.com https://region1.google-analytics.com https://cloudflareinsights.com";
@@ -20,9 +19,9 @@ export interface CspManifest {
   readonly scriptHosts: readonly string[];
 }
 
-// No 'unsafe-eval' any more: Alpine (which evaluated every directive through `new Function()`) is gone (docs/aidlc/61).
-// `PERMISSIVE_SCRIPT_SRC` (with 'unsafe-inline') is the fallback for responses that carry no built page (API answers, error
-// pages the Worker renders) and for HTML when the hash manifest cannot be read; built pages get `strictScriptSrc` (docs/aidlc/73).
+// `PERMISSIVE_SCRIPT_SRC` (with 'unsafe-inline') is the fallback for responses that carry no built page (API answers,
+// error pages the Worker renders) and for HTML when the hash manifest cannot be read; built pages get `strictScriptSrc`
+// (docs/aidlc/73).
 const PERMISSIVE_SCRIPT_SRC = `script-src 'self' 'unsafe-inline' ${TURNSTILE} ${ANALYTICS_SCRIPT}`;
 
 function quoted(hashes: readonly string[]): string {
@@ -30,8 +29,8 @@ function quoted(hashes: readonly string[]): string {
 }
 
 function strictScriptSrc(manifest: CspManifest, allowCloudflareBeacon: boolean): string {
-  // `'unsafe-inline'` after the hashes is ignored by every browser that understands hashes (CSP2+) and only keeps pre-CSP2
-  // browsers working; it is the fallback Lighthouse recommends.
+  // `'unsafe-inline'` after the hashes is ignored by every browser that understands hashes (CSP2+) and only keeps
+  // pre-CSP2 browsers working; it is the fallback Lighthouse recommends.
   const sources = ["'self'", quoted(manifest.scriptHashes), "'unsafe-inline'"];
   // Inline handlers (the stylesheet preload's onload/onerror) need 'unsafe-hashes' plus the hash of the handler text.
   if (manifest.eventHandlerHashes.length > 0) sources.push("'unsafe-hashes'", quoted(manifest.eventHandlerHashes));
@@ -68,8 +67,7 @@ export function buildSecurityHeaders(requestUrl: string): Record<string, string>
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy":
-      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=(), browsing-topics=()",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -79,10 +77,7 @@ export function buildSecurityHeaders(requestUrl: string): Record<string, string>
   };
 }
 
-/**
- * Policy for built HTML pages: no 'unsafe-inline' for scripts, only the hashes in `manifest`. The Cloudflare Web Analytics beacon
- * host stays allowed while `allowCloudflareBeacon` is true (the dashboard's automatic injection), so it is not reported as a violation.
- */
+/** Policy for built HTML pages: no 'unsafe-inline' for scripts, only the hashes in `manifest`. */
 export function strictContentSecurityPolicy(
   requestUrl: string,
   manifest: CspManifest,
@@ -102,8 +97,6 @@ export const API_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
 };
 
 // High-entropy client hints (device model, OS version, CPU architecture) are only sent after the server asks for them.
-// They feed the security log (docs/aidlc/58) and nothing else. The low-entropy ones (brands, mobile, platform) are sent
-// by default and need no opt-in.
 const REQUESTED_CLIENT_HINTS: readonly ClientHintHeader[] = [
   ClientHintHeader.FullVersionList,
   ClientHintHeader.PlatformVersion,

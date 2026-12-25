@@ -1,14 +1,9 @@
-/* One liquid-glass dialog on the site's own page colour, in a console voice: Geist for the headline and copy, Geist
-   Mono for everything the shell would print (request, status, retry, services, commands). Translucent fill + backdrop
-   blur + hue-tinted conic rim + soft-light top film, dark and glass pill buttons with the arrow chip. Real
-   backdrop-filter is fine here: one fixed, non-scrolling surface (docs/DESIGN.md §4 rule).
-   Self-contained on purpose: an outage page must not depend on any other file being reachable. */
 @font-face {
-  font-family: "Geist";
+  font-family: "Allo";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/assets/fonts/geist-latin.woff2") format("woff2");
+  src: url("/assets/fonts/allo-text-latin.woff2") format("woff2");
 }
 @font-face {
   font-family: "Geist Mono";
@@ -29,7 +24,9 @@
   --tint-deep: var(--accent-dark);
   --ok: #1f9d55;
   --warn: #c47a00;
-  --sans: "Geist", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sans:
+    "Allo", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease-glass: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.28, 1);
@@ -63,7 +60,6 @@ body {
   background-attachment: fixed;
 }
 
-/* Aurora whisper — the exact layer the site paints behind its glass (styles.css body::before), without the drift. */
 body::before {
   content: "";
   position: fixed;
@@ -89,7 +85,6 @@ body::before {
   text-align: center;
   border-radius: 2rem;
   border: 1px solid transparent;
-  /* The glass is the fill; the conic specular rim is drawn by ::after (a masked 1px ring, so it never shows through). */
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.2));
   -webkit-backdrop-filter: blur(26px) saturate(215%);
   backdrop-filter: blur(26px) saturate(215%);
@@ -115,16 +110,31 @@ body::before {
 }
 /* Conic specular rim: bright at the lit corners, tint-fringed either side, faint between. */
 .window::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; padding: 1px; border-radius: inherit; pointer-events: none;
-  background: conic-gradient(from 0deg at 50% 50%,
-    rgba(255,255,255,.16) 0deg, rgba(255,255,255,.16) 40deg,
-    color-mix(in srgb, var(--tint, #b15f2c) 45%, rgba(255,255,255,.7)) 100deg,
-    rgba(255,255,255,.95) 135deg,
-    color-mix(in srgb, var(--tint, #b15f2c) 35%, rgba(255,255,255,.6)) 170deg,
-    rgba(255,255,255,.16) 225deg, rgba(255,255,255,.16) 275deg,
-    rgba(255,255,255,1) 315deg, rgba(255,255,255,.16) 355deg, rgba(255,255,255,.16) 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(255, 255, 255, 0.16) 0deg,
+    rgba(255, 255, 255, 0.16) 40deg,
+    color-mix(in srgb, var(--tint, #b15f2c) 45%, rgba(255, 255, 255, 0.7)) 100deg,
+    rgba(255, 255, 255, 0.95) 135deg,
+    color-mix(in srgb, var(--tint, #b15f2c) 35%, rgba(255, 255, 255, 0.6)) 170deg,
+    rgba(255, 255, 255, 0.16) 225deg,
+    rgba(255, 255, 255, 0.16) 275deg,
+    rgba(255, 255, 255, 1) 315deg,
+    rgba(255, 255, 255, 0.16) 355deg,
+    rgba(255, 255, 255, 0.16) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 /* Soft-light top film, as on .glass-panel. */
 .window::before {
@@ -152,7 +162,6 @@ body::before {
   }
 }
 
-/* Orb: a glass lens (same recipe as the site's clock face) whose own edge is the countdown — one ring, no track. */
 .orb {
   --orb: var(--accent);
   --orb-deep: var(--accent-dark);
@@ -259,7 +268,9 @@ h1 {
   line-height: 1.05;
   letter-spacing: -0.04em;
   text-wrap: balance;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 12px rgba(17, 17, 17, 0.06);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 12px rgba(17, 17, 17, 0.06);
 }
 .message {
   margin: 0;
@@ -271,9 +282,6 @@ h1 {
   text-wrap: pretty;
   color: color-mix(in srgb, var(--tint-deep) 22%, rgba(17, 17, 17, 0.78));
 }
-/* Glass terminal well: one recessed, frosted inset (light, never black) holding what the shell would print — the
-   request, its status and the retry state, then a services list. Static markup is complete without JS; the request
-   path, the retry line and the live network entry are filled in by the script below. */
 .well {
   width: 100%;
   margin: 0;
@@ -453,7 +461,9 @@ h1 {
   letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 0.45s var(--ease-glass), box-shadow 0.45s var(--ease-glass);
+  transition:
+    transform 0.45s var(--ease-glass),
+    box-shadow 0.45s var(--ease-glass);
 }
 .actions li:first-child a,
 .actions li:first-child button {
@@ -481,7 +491,9 @@ h1 {
   border-radius: 9999px;
   background: #fff;
   color: var(--ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(17, 17, 17, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(17, 17, 17, 0.12);
   transition: transform 0.45s var(--ease-glass);
 }
 .actions li:not(:first-child) .chip {

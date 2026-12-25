@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { readClock, type ClockLabels } from "../lib/clock";
 import { shellStore } from "../stores/ui";
 import { ShellAction } from "../enums/ShellAction";
+import { IconSlot } from "./shared/IconSlot";
 
 export interface NavOverlayItem {
   readonly label: string;
@@ -57,7 +58,7 @@ export default function NavOverlay(props: NavOverlayProps) {
         <button type="button" className="menu-btn nav-overlay__close" data-action={ShellAction.CloseMenu}>
           <span className="menu-btn__ripple" aria-hidden="true" />
           <span>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: props.closeIconHtml }} />
+            <IconSlot markup={props.closeIconHtml} />
             {props.closeLabel}
           </span>
         </button>
@@ -75,7 +76,7 @@ export default function NavOverlay(props: NavOverlayProps) {
                 >
                   <span className="nav-overlay__gutter" aria-hidden="true" />
                   <span className="nav-overlay__icon" aria-hidden="true">
-                    <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: item.iconHtml }} />
+                    <IconSlot markup={item.iconHtml} />
                   </span>
                   <span>{item.label}</span>
                 </button>

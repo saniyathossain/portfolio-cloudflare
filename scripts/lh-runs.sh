@@ -10,6 +10,13 @@ for run in $(seq 1 "$RUNS"); do
     name="${target%%=*}"; url="${target#*=}"
     npx lighthouse "$url" --quiet --chrome-flags="--headless=new" --output=json \
       --output-path="$OUT/${name}_${run}.json" --only-categories=performance >/dev/null 2>&1
-    node -e "const r=require('$OUT/${name}_${run}.json');const a=r.audits;console.log('${name} run${run}'.padEnd(12),'perf',Math.round(r.categories.performance.score*100),'| FCP',a['first-contentful-paint'].displayValue,'| LCP',a['largest-contentful-paint'].displayValue,'| TBT',a['total-blocking-time'].displayValue,'| CLS',a['cumulative-layout-shift'].displayValue)"
+    node - "$OUT/${name}_${run}.json" "${name} run${run}" <<'NODE'
+const [reportPath, label] = process.argv.slice(2);
+const { audits, categories } = JSON.parse(require("node:fs").readFileSync(reportPath, "utf8"));
+const shown = (auditId) => audits[auditId].displayValue;
+console.log(label.padEnd(12), "perf", Math.round(categories.performance.score * 100),
+  "| FCP", shown("first-contentful-paint"), "| LCP", shown("largest-contentful-paint"),
+  "| TBT", shown("total-blocking-time"), "| CLS", shown("cumulative-layout-shift"));
+NODE
   done
 done

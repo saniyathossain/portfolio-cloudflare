@@ -58,39 +58,44 @@ const errorPageSchema = z.strictObject({
 
 export const errorsSchema = z
   .strictObject({
-  $comment: z.string().optional(),
-  terminal: z.strictObject({
-    well: z.strictObject({
-      /** Verb shown before the request path in the status well (error pages are always reached by a GET navigation). */
-      requestVerb: nonEmptyString,
+    $comment: z.string().optional(),
+    terminal: z.strictObject({
+      well: z.strictObject({
+        /** Verb shown before the request path in the status well (error pages are always reached by a GET navigation). */
+        requestVerb: nonEmptyString,
+      }),
+      orb: z.strictObject({
+        /** Shown inside the orb on pages without a status code or a countdown. */
+        idleGlyph: nonEmptyString,
+        /** Unit label under the countdown number. */
+        secondsLabel: nonEmptyString,
+      }),
+      services: z.strictObject({
+        /** Small caps label above the list. */
+        heading: nonEmptyString,
+        /** Display text for each ServiceState. */
+        states: z.strictObject({
+          ok: nonEmptyString,
+          degraded: nonEmptyString,
+          down: nonEmptyString,
+          unknown: nonEmptyString,
+        }),
+        /** Every service the pages may report: id → label. Add new ones (cache, data source, …) here. */
+        catalog: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/), nonEmptyString),
+      }),
+      retry: z.strictObject({
+        attemptLabel: nonEmptyString,
+        waitingLabel: nonEmptyString,
+        secondsSuffix: nonEmptyString,
+        /** `{attempts}` is replaced with the number of tries made. */
+        exhausted: nonEmptyString,
+        reconnected: nonEmptyString,
+        /** `{seconds}` is replaced with the first delay, for screen readers. */
+        srAnnouncement: nonEmptyString,
+      }),
     }),
-    orb: z.strictObject({
-      /** Shown inside the orb on pages without a status code or a countdown. */
-      idleGlyph: nonEmptyString,
-      /** Unit label under the countdown number. */
-      secondsLabel: nonEmptyString,
-    }),
-    services: z.strictObject({
-      /** Small caps label above the list. */
-      heading: nonEmptyString,
-      /** Display text for each ServiceState. */
-      states: z.strictObject({ ok: nonEmptyString, degraded: nonEmptyString, down: nonEmptyString, unknown: nonEmptyString }),
-      /** Every service the pages may report: id → label. Add new ones (cache, data source, …) here. */
-      catalog: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/), nonEmptyString),
-    }),
-    retry: z.strictObject({
-      attemptLabel: nonEmptyString,
-      waitingLabel: nonEmptyString,
-      secondsSuffix: nonEmptyString,
-      /** `{attempts}` is replaced with the number of tries made. */
-      exhausted: nonEmptyString,
-      reconnected: nonEmptyString,
-      /** `{seconds}` is replaced with the first delay, for screen readers. */
-      srAnnouncement: nonEmptyString,
-    }),
-  }),
-  retryDefaults: retryTuningSchema,
-  pages: z.record(z.string().regex(/^[a-z0-9-]+$/), errorPageSchema),
+    retryDefaults: retryTuningSchema,
+    pages: z.record(z.string().regex(/^[a-z0-9-]+$/), errorPageSchema),
   })
   .superRefine((catalog, context) => {
     for (const [pageKey, page] of Object.entries(catalog.pages)) {

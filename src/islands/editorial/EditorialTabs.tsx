@@ -1,8 +1,8 @@
 import type { RefObject } from "preact";
 import type { PlatformTab } from "../../lib/editorial";
 import { fillTemplate } from "../../lib/text";
-import { classNames } from "./classNames";
-import { IconSlot } from "./IconSlot";
+import { classNames } from "../shared/classNames";
+import { IconSlot } from "../shared/IconSlot";
 import type { EditorialCopy, IconResolver } from "./types";
 
 interface EditorialTabsProps {

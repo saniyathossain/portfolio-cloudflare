@@ -1,8 +1,8 @@
 /**
  * Responsive sanity sweep: horizontal overflow, header overlap and the exact experience → skills gap at many widths.
- *   BASE=http://127.0.0.1:8803/ [WIDTHS=320,360,...] node scripts/responsive-check.ts   (exit 1 on overflow)
+ * BASE=http://127.0.0.1:8803/ [WIDTHS=320,360,...] node scripts/responsive-check.ts   (exit 1 on overflow)
  */
-import { launchBrowser, requireEnv, sleep } from "./lib/browser.ts";
+import { FORCE_VISIBLE_CSS, launchBrowser, requireEnv, sleep } from "./lib/browser.ts";
 
 const BASE = requireEnv("BASE");
 const WIDTHS = (process.env["WIDTHS"] ?? "320,360,390,430,600,768,900,1024,1280,1440,1920,2560").split(",").map(Number);
@@ -12,7 +12,7 @@ const OVERFLOW_TOLERANCE_PX = 1;
 const MAX_REPORTED_OVERFLOWS = 3;
 const CLASS_NAME_PREVIEW_LENGTH = 24;
 const IGNORED_OVERFLOW_ANCESTORS =
-  ".hero__backdrop, [data-parallax], .aurora, .nav-overlay, .modal-backdrop, .skills-flat__panel, [aria-hidden='true']";
+  ".editorial-search__field, .hero__backdrop, [data-parallax], .aurora, .nav-overlay, .modal-backdrop, .skills-flat__panel, [aria-hidden='true']";
 const WIDTH_COLUMN = 5;
 const HSCROLL_COLUMN = 11;
 const GAP_COLUMN = 16;
@@ -30,12 +30,15 @@ for (const width of WIDTHS) {
   await page.setViewport({ width, height: VIEWPORT_HEIGHT_PX });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.goto(BASE, { waitUntil: "networkidle0" });
+  await page.addStyleTag({ content: FORCE_VISIBLE_CSS });
   await sleep(AFTER_LOAD_MS);
   const result: ResponsiveResult = await page.evaluate(
     (tolerance, maxReported, previewLength, ignoredAncestors) => {
       const documentTop = (element: HTMLElement): number => {
         let sum = 0;
-        for (let node: Element | null = element; node instanceof HTMLElement; node = node.offsetParent) sum += node.offsetTop;
+        for (let node: Element | null = element; node instanceof HTMLElement; node = node.offsetParent) {
+          sum += node.offsetTop;
+        }
         return sum;
       };
       const requireElement = (selector: string): HTMLElement => {

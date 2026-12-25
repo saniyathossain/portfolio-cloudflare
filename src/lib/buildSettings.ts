@@ -1,8 +1,6 @@
 /**
- * Build-time settings that may come from environment variables instead of portfolio.json. They are public identifiers
- * baked into the static HTML, so they are read at build (Cloudflare: Workers Builds → Build variables), not by the
- * Worker at runtime. Plain `as const` object (not an enum): scripts/sync-head.ts imports this file through Node's
- * type stripping, which cannot run enums.
+ * Build-time settings that may come from environment variables instead of portfolio.json. Plain `as const` object (not
+ * an enum): scripts/sync-head.ts imports this file through Node's type stripping, which cannot run enums.
  */
 export const BUILD_ENV = {
   googleAnalyticsId: "GOOGLE_ANALYTICS_ID",
@@ -26,7 +24,10 @@ export function pickSetting(environmentValue: string | undefined, jsonValue: str
 }
 
 /** `site` with the analytics ids and the Turnstile site key replaced by their environment variables when set. */
-export function applyBuildEnvironment<TSite extends OverridableSite>(site: TSite, environment: BuildEnvironment): TSite {
+export function applyBuildEnvironment<TSite extends OverridableSite>(
+  site: TSite,
+  environment: BuildEnvironment,
+): TSite {
   return {
     ...site,
     turnstileSiteKey: pickSetting(environment[BUILD_ENV.turnstileSiteKey], site.turnstileSiteKey),

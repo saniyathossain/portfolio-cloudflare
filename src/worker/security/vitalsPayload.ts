@@ -2,6 +2,7 @@ import {
   VITAL_METRICS,
   type BrowserDevice,
   type MetricAttribution,
+  type VitalAttribution,
   type VitalsConfig,
   type VitalsPayload,
 } from "../../types/WebVitals";
@@ -74,9 +75,8 @@ function readSections(value: unknown, config: VitalsConfig): VitalsPayload["sect
 }
 
 /**
- * Validates an untrusted beacon body. Unknown keys are ignored, numbers are clamped to the ranges in vitals.json, text is
- * reduced to a short safe alphabet, attribution outside the configured sections is dropped. Returns undefined when there
- * is nothing worth storing (no metric at all).
+ * Validates an untrusted beacon body: unknown keys are ignored, numbers clamped, text reduced to a safe alphabet.
+ * Undefined when there is no metric to store.
  */
 export function parseVitalsPayload(body: unknown, config: VitalsConfig): VitalsPayload | undefined {
   const source = asRecord(body);
@@ -89,7 +89,7 @@ export function parseVitalsPayload(body: unknown, config: VitalsConfig): VitalsP
   if (Object.keys(metrics).length === 0) return undefined;
 
   const attributionSource = asRecord(source["attribution"]);
-  const attribution: Partial<Record<"lcp" | "cls" | "inp", MetricAttribution>> = {};
+  const attribution: VitalAttribution = {};
   for (const key of ["lcp", "cls", "inp"] as const) {
     const entry = readAttribution(attributionSource[key], config);
     if (entry) attribution[key] = entry;

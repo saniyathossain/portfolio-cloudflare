@@ -25,6 +25,7 @@ TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 
 # ── Logging ──────────────────────────────────────────────────────────────────────────────────────────────────
 # LOG_CHANNEL=stderr                      # stack | stdout | stderr | kv | database | silent (default: logging.json)
+LOG_FORMAT=pretty                         # json (production default) | pretty (one readable 5W line per event)
 # LOG_LEVEL=debug                         # debug | info | warn | error
 
 # ── Request limits (each overrides src/content/security.json; invalid values are ignored and logged once) ─────
@@ -36,12 +37,23 @@ TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 # MAX_PROJECT_LENGTH=4000                 # 1 .. 20000
 
 # ── Rate limits (limit = requests per window; windows in seconds, 1 .. 86400) ────────────────────────────────
+# RATE_LIMIT_SITE_LIMIT=300              # pages and data, per client
+# RATE_LIMIT_SITE_WINDOW_SECONDS=60
+# RATE_LIMIT_API_LIMIT=60                 # all of /api/*, on top of the rules below
+# RATE_LIMIT_API_WINDOW_SECONDS=60
 # RATE_LIMIT_CONTACT_LIMIT=3
 # RATE_LIMIT_CONTACT_WINDOW_SECONDS=600
 # RATE_LIMIT_ADMIN_FAILURE_LIMIT=5        # failed admin logins before lockout
 # RATE_LIMIT_ADMIN_FAILURE_WINDOW_SECONDS=900
 # RATE_LIMIT_CSP_REPORT_LIMIT=20
 # RATE_LIMIT_CSP_REPORT_WINDOW_SECONDS=60
+
+# ── Temporary bans (strike weights per event: abuseProtection.strikes in security.json) ───────────────────────
+# ABUSE_PROTECTION=on                     # on | off
+# ABUSE_STRIKE_LIMIT=10                   # 1 .. 1000 strikes within the window ban the client
+# ABUSE_STRIKE_WINDOW_SECONDS=300         # 1 .. 86400
+# ABUSE_BAN_SECONDS=900                   # 1 .. 604800, doubles with every further ban
+# ABUSE_MAX_BAN_SECONDS=86400             # 1 .. 604800
 
 # ── Owner read endpoint (GET /api/contact) ───────────────────────────────────────────────────────────────────
 # ADMIN_LIST_DEFAULT_LIMIT=50             # 1 .. 1000

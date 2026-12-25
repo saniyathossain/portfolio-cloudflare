@@ -3,24 +3,7 @@
 This project rebuilds Saniyat Hossain's portfolio using the **Lumora** design template filled with **portfolio-v2**
 content, deployed on **Cloudflare Workers** at **https://saniyat.com**.
 
-## Stack
-- Astro 7 static output + TypeScript (strict) + Zod-validated JSON content (`src/content/*`, `portfolio.json`)
-- Preact islands (`src/islands`) + strict-TS browser modules in `src/client` bundled by esbuild; Alpine.js removed (docs 55, 60, 61)
-- CSS: `styles.css` design system + precompiled Tailwind v4
-- Cloudflare Worker (`src/index.js`, `src/worker/*`): request guard, rate limits, contact API, headers/CSP, logging (docs 38, 54, 57)
-
-## Key paths
-| Path | Role |
-|------|------|
-| `public/` | Deployable static site |
-| `public/assets/data/portfolio.json` | Content JSON (fetched at runtime) |
-| `public/assets/js/data.js` | Loader, transforms, `portfolioDataReady` |
-| `src/index.js` | Worker security headers + CSP |
-| `wrangler.toml` | Cloudflare config |
-| `.cursor/skills/portfolio/SKILL.md` | Agent project skill |
-| `.cursor/rules/` | Architecture, design-system, content-source rules |
-| `docs/aidlc/` | Design history & rationale (00–73) |
-| `legacy/` | Old dc-runtime site (archived) |
+Current stack and layout: `README.md`. Current design: `docs/design.md`. This folder is the history.
 
 ## Doc index (recent)
 | Doc | Topic |
@@ -47,9 +30,25 @@ content, deployed on **Cloudflare Workers** at **https://saniyat.com**.
 | **59** | **Unused-files audit: tier-1 removals, tier-2/3 plan** |
 | **60** | **Browser runtime ported to TypeScript (`src/client`, esbuild bundles, sw.ts, boot.ts); build order and stamping changes** |
 | **61** | **Phase 4 complete: Alpine removed, 8 Preact islands + delegated actions, `unsafe-eval` dropped from the CSP** |
+| 62 | Code audit: package replacement, DRY, structure |
+| 63 | Progressive edge blur, squircle corners, modal liquid glass |
+| 64 | Bottom-sheet modal, conic rim, outage status well, CSS only in `.css` files |
+| 65 | Data source comparison: JSON vs YAML vs SQLite (D1) |
+| 66 | Environment configuration and Worker refactor |
+| 67 | Cleanup: dead code, dead data, duplicates, stale files |
+| 68 | Analytics / email / Turnstile configuration, PageSpeed findings, build hygiene |
+| 69 | Real-user Web Vitals (RUM) |
+| 70 | Database layer: ORM, repositories, connection drivers |
+| 71 | Document compression regression and real CSS minification |
+| 72 | Island chunk chain: why it is late and what changed |
+| 73 | Strict hash-based CSP and the PageSpeed Insights triage |
+| 74 | Allo font, current brand icons, liquid lens, stable packages |
+| 75 | Shared tab lens, one glass edge, concentric corners, fewer docs and comments |
+| 76 | Stale-page recovery, 5W log lines, plain copy, security fixes |
+| 77 | Configurable limits, temporary bans, static files outside the Worker, cleanup |
 
 ## Conventions for new docs
-- File name `NN-kebab-title.md`, H1 `# NN — Title`; next number = **62**. (20 and 21 are each used twice and 44 is
+- File name `NN-kebab-title.md`, H1 `# NN — Title`; next number = **78**. (20 and 21 are each used twice and 44 is
   unused — historical, leave as is; don't reuse numbers.)
 - Sections: **Context** (why, what was measured) → **Decisions/Changes** (tables welcome) → **Verification** →
   open questions. Plans say so in the title (`…-plan.md`) and record status.

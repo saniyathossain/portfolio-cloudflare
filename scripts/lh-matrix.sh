@@ -17,25 +17,27 @@ for form in mobile desktop; do
 done
 node - "$OUT" "$@" <<'NODE'
 const [dir, ...targets] = process.argv.slice(2);
-const names = targets.map((t) => t.split("=")[0]);
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const names = targets.map((target) => target.split("=")[0]);
+const median = (values) => [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)];
 const fs = require("node:fs");
 for (const form of ["mobile", "desktop"]) {
   for (const name of names) {
-    const runs = fs.readdirSync(dir).filter((f) => f.startsWith(`${name}_${form}_`)).map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
-    const pick = (fn) => median(runs.map(fn));
-    const a = (r, id) => r.audits[id].numericValue;
+    const runs = fs.readdirSync(dir)
+      .filter((fileName) => fileName.startsWith(`${name}_${form}_`))
+      .map((fileName) => JSON.parse(fs.readFileSync(`${dir}/${fileName}`, "utf8")));
+    const score = (category) => Math.round(median(runs.map((report) => report.categories[category].score)) * 100);
+    const audit = (auditId) => median(runs.map((report) => report.audits[auditId].numericValue));
     console.log(`${form.padEnd(8)} ${name.padEnd(8)}`,
-      `perf ${pick((r) => Math.round(r.categories.performance.score * 100))}`,
-      `a11y ${pick((r) => Math.round(r.categories.accessibility.score * 100))}`,
-      `bp ${pick((r) => Math.round(r.categories["best-practices"].score * 100))}`,
-      `seo ${pick((r) => Math.round(r.categories.seo.score * 100))}`,
-      `| FCP ${(pick((r) => a(r, "first-contentful-paint")) / 1000).toFixed(2)}s`,
-      `LCP ${(pick((r) => a(r, "largest-contentful-paint")) / 1000).toFixed(2)}s`,
-      `TBT ${Math.round(pick((r) => a(r, "total-blocking-time")))}ms`,
-      `CLS ${pick((r) => a(r, "cumulative-layout-shift")).toFixed(3)}`,
-      `SI ${(pick((r) => a(r, "speed-index")) / 1000).toFixed(2)}s`,
-      `bytes ${Math.round(pick((r) => a(r, "total-byte-weight")) / 1024)}KB`);
+      `perf ${score("performance")}`,
+      `a11y ${score("accessibility")}`,
+      `bp ${score("best-practices")}`,
+      `seo ${score("seo")}`,
+      `| FCP ${(audit("first-contentful-paint") / 1000).toFixed(2)}s`,
+      `LCP ${(audit("largest-contentful-paint") / 1000).toFixed(2)}s`,
+      `TBT ${Math.round(audit("total-blocking-time"))}ms`,
+      `CLS ${audit("cumulative-layout-shift").toFixed(3)}`,
+      `SI ${(audit("speed-index") / 1000).toFixed(2)}s`,
+      `bytes ${Math.round(audit("total-byte-weight") / 1024)}KB`);
   }
 }
 NODE
