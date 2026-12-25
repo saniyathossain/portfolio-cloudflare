@@ -39,8 +39,8 @@ export async function readHighEntropyHints(): Promise<HighEntropyValues> {
 }
 
 /**
- * Device facts only the browser knows. Synchronous so it can run inside `pagehide`, where an await would lose the beacon;
- * pass the hints read earlier. Every field degrades to "" / 0 when the browser does not expose it.
+ * Device facts only the browser knows. Synchronous so it can run inside `pagehide`, where an await would lose the
+ * beacon; pass the hints read earlier.
  */
 export function readDevice(hints: HighEntropyValues = {}): BrowserDevice {
   return {

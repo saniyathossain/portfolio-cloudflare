@@ -2,7 +2,11 @@
 export interface KvNamespace {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
-  list(options: { prefix: string; limit: number }): Promise<{ keys: readonly { name: string }[] }>;
+  list(options: { prefix: string; limit?: number; cursor?: string }): Promise<{
+    keys: readonly { name: string }[];
+    list_complete?: boolean;
+    cursor?: string;
+  }>;
 }
 
 export interface AssetBinding {
@@ -13,11 +17,7 @@ export interface EmailBinding {
   send(message: unknown): Promise<void>;
 }
 
-/**
- * Everything wrangler.toml / the dashboard hands the Worker. Optional bindings are optional on purpose: every one
- * is guarded, so the site works before they are configured (docs/aidlc/38, 58). The index signature lets the
- * config-driven logger look up channel bindings by name.
- */
+/** Everything wrangler.toml / the dashboard hands the Worker. */
 export interface WorkerEnvironment {
   readonly ASSETS: AssetBinding;
   readonly CONTACT_KV?: KvNamespace | undefined;

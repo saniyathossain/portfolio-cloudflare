@@ -9,4 +9,16 @@ export default defineConfig({
   compressHTML: false,
   devToolbar: { enabled: false },
   build: { inlineStylesheets: "never" },
+  vite: {
+    build: {
+      rolldownOptions: {
+        output: {
+          // Every island needs these few KB, so they travel in one file and not in four.
+          codeSplitting: {
+            groups: [{ name: "preact", test: /node_modules\/preact\/|src\/islands\/shared\// }],
+          },
+        },
+      },
+    },
+  },
 });

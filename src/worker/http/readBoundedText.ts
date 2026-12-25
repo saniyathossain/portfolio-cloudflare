@@ -1,6 +1,6 @@
 /**
  * Reads a request body as UTF-8 text without ever buffering more than `maxBytes` (Content-Length is advisory, so the
- * stream itself is capped too). Returns undefined when the limit is exceeded.
+ * stream itself is capped too).
  */
 export async function readBoundedText(request: Request, maxBytes: number): Promise<string | undefined> {
   const declaredLength = Number(request.headers.get("content-length") ?? 0);

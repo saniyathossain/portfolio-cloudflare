@@ -1,3 +1,4 @@
+import { environmentText } from "../support/environmentText";
 import { EnvVar } from "../../enums/EnvVar";
 import type { SecurityConfig } from "../../types/SecurityConfig";
 import type { ListContactSubmissionsAction } from "../actions/ListContactSubmissionsAction";
@@ -5,21 +6,17 @@ import type { SubmitContactAction } from "../actions/SubmitContactAction";
 import type { Logger } from "../logging/Logger";
 import { KvContactSubmissionRepository } from "../repositories/ContactSubmissionRepository";
 import { AdminAuthenticator } from "../security/AdminAuthenticator";
-import { createRateLimiter } from "../security/rateLimiter";
+import { createRateLimiter, type MemoryCounters } from "../security/rateLimiter";
 import type { WorkerEnvironment } from "../types/WorkerEnvironment";
 
 export interface ContactControllerDependencies {
   readonly submit: SubmitContactAction;
   readonly list: ListContactSubmissionsAction;
   /** Isolate-local counters, used when neither the rate-limit binding nor KV is available. */
-  readonly memoryCounters: Map<string, number>;
+  readonly memoryCounters: MemoryCounters;
 }
 
-/**
- * `/api/contact` routing only: `GET` is the owner-only read, everything else is a submission. The work lives in the
- * two action classes; this class wires each request's environment-dependent collaborators (config, repository,
- * authenticator) and hands them over.
- */
+/** `/api/contact` routing only: `GET` is the owner-only read, everything else is a submission. */
 export class ContactController {
   constructor(private readonly dependencies: ContactControllerDependencies) {}
 
@@ -27,10 +24,9 @@ export class ContactController {
     if (request.method !== "GET") return this.dependencies.submit.execute(request, environment, logger, config);
 
     const { list, memoryCounters } = this.dependencies;
-    const adminToken = environment[EnvVar.AdminToken];
     const authenticator = new AdminAuthenticator(
-      typeof adminToken === "string" ? adminToken : undefined,
-      createRateLimiter(environment, memoryCounters),
+      environmentText(environment, EnvVar.AdminToken),
+      createRateLimiter(environment, memoryCounters, config.abuseProtection.ipv6PrefixGroups),
       config.rateLimits.adminAuthFailure,
     );
     const repository = new KvContactSubmissionRepository(

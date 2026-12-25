@@ -6,8 +6,8 @@ import { applyScrollLock } from "./scrollLock";
 let closeSyncBound = false;
 
 /**
- * Lays the overlay's Close button exactly over the header's Menu button so the drawer reads as the same control
- * morphing in place. The Menu button's position shifts between breakpoints, so mirror its live rect.
+ * Lays the overlay's Close button exactly over the header's Menu button so the drawer reads as the same control morphing
+ * in place.
  */
 function syncCloseButton(): void {
   const menuButton = document.querySelector(".site-header .menu-btn");
@@ -65,11 +65,7 @@ export function closeModal(): void {
   applyScrollLock(false);
 }
 
-/**
- * Menu -> modal hand-off. Deliberately NOT closeMenu()+openModal() (each calls applyScrollLock): both want scroll
- * locked, so unlocking and re-locking shortly after would race — the re-lock could capture scrollY before the unlock's
- * restore landed. Keeping the lock continuously active removes the race outright.
- */
+/** Menu to modal without unlocking in between: a quick re-lock could capture the wrong scrollY. */
 export function handOffToModal(): void {
   shellStore.setKey("menuOpen", false);
   shellStore.setKey("modalMounted", true);

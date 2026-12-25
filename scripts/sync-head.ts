@@ -13,7 +13,7 @@ const BOOT_PATH = join(ROOT, "src/client/boot.ts");
 const CRITICAL_CSS_PATH = join(ROOT, "public/assets/css/critical.min.css");
 const HERO_WEBP_480_PATH = join(ROOT, "public/assets/img/saniyat-hossain-480.webp");
 
-const DEFAULT_THEME_COLOR = "#0a0a0a";
+const DEFAULT_THEME_COLOR = "#ffffff";
 const DEFAULT_OG_IMAGE_PATH = "/assets/img/saniyat-hossain.jpg";
 const OG_IMAGE_WIDTH = 1200;
 const OG_IMAGE_HEIGHT = 630;
@@ -21,12 +21,7 @@ const CSS_PENDING_FAILSAFE_MS = 6000;
 const HERO_WEBP_PRELOAD =
   '  <link rel="preload" href="/assets/img/saniyat-hossain-480.webp" as="image" type="image/webp" fetchpriority="high" imagesrcset="/assets/img/saniyat-hossain-480.webp 480w, /assets/img/saniyat-hossain-760.webp 760w, /assets/img/saniyat-hossain-840.webp 840w, /assets/img/saniyat-hossain-900.webp 900w, /assets/img/saniyat-hossain-1300.webp 1300w, /assets/img/saniyat-hossain-1800.webp 1800w" imagesizes="(min-width: 1024px) 62vw, 100vw">\n';
 
-// Read the version set-asset-version.ts already stamped into boot.ts (build.sh runs that script
-// first) rather than recomputing an independent hash here. Two independent computeHash() calls with
-// their own exclusion sets previously diverged the moment boot.min.js's content changed between the
-// two runs — reading the single already-computed value instead makes divergence structurally
-// impossible. Applied to favicon/icon links too: browsers cache favicons very aggressively
-// per-origin and otherwise won't pick up a regenerated icon on refresh.
+// Reads the version set-asset-version.ts stamped instead of hashing again: two hashes can diverge.
 const bootSource = readFileSync(BOOT_PATH, "utf8");
 const assetVersionMatch = /const ASSET_V = "([^"]+)";/.exec(bootSource);
 if (!assetVersionMatch?.[1]) {
@@ -44,14 +39,15 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
-// Same "completed years" math as data.ts's browser-side yearsSince (duplicated, not shared — this
-// runs in Node at build time, the browser bundle has no shared module boundary with it) — keeps the
-// {years} placeholder in ogDescription in sync with profile.experienceStartDate/experienceYearsOffset
-// instead of a hand-maintained number that only ever gets updated when someone remembers to.
+// Completed years, for the {years} placeholder in ogDescription.
 function yearsSince(dateText: string, offset: number): number {
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || "");
   if (!dateParts) return 0;
-  const start = new Date(parseInt(dateParts[1] ?? "", 10), parseInt(dateParts[2] ?? "", 10) - 1, parseInt(dateParts[3] ?? "", 10));
+  const start = new Date(
+    parseInt(dateParts[1] ?? "", 10),
+    parseInt(dateParts[2] ?? "", 10) - 1,
+    parseInt(dateParts[3] ?? "", 10),
+  );
   const now = new Date();
   let years = now.getFullYear() - start.getFullYear();
   const monthDifference = now.getMonth() - start.getMonth();
@@ -65,10 +61,8 @@ function fillTemplate(template: string, variables: Readonly<Record<string, numbe
   );
 }
 
-// Opt-in analytics — emitted only when an id/token is set (GOOGLE_ANALYTICS_ID / CLOUDFLARE_ANALYTICS_TOKEN build variables,
-// else portfolio.json site.analytics).
-// Empty by default → nothing injected → zero external requests. Ids are sanitised to [\w-] so the
-// value can't break out of the tag. CSP hosts for these are allow-listed in src/worker/security/headers.ts.
+// Opt-in analytics — emitted only when an id/token is set (GOOGLE_ANALYTICS_ID / CLOUDFLARE_ANALYTICS_TOKEN build
+// variables, else portfolio.json site.analytics). Ids are sanitised to [\w-] so the value can't break out of the tag.
 function buildAnalytics(jsonSite: Site): string {
   const site = applyBuildEnvironment(jsonSite, process.env);
   const googleId = site.analytics.googleId.replace(/[^\w-]/g, "");
@@ -85,8 +79,8 @@ function buildAnalytics(jsonSite: Site): string {
   return markup;
 }
 
-// Opt-in real-user Web Vitals (docs/aidlc/69): a meta tag carries the endpoint and sampling rate to boot.ts. Emitted only when
-// RUM_SAMPLE_RATE > 0, so the default build adds no script, no meta and no request.
+// Opt-in real-user Web Vitals (docs/aidlc/69): a meta tag carries the endpoint and sampling rate to boot.ts. Emitted
+// only when RUM_SAMPLE_RATE > 0, so the default build adds no script, no meta and no request.
 const RUM_ENDPOINT = "/api/vitals";
 
 function buildRumMeta(): string {
@@ -104,12 +98,9 @@ function buildStylesheetLinks(): string {
   }
   // Minified critical CSS only — source is our own build output (no </style> risk when clean).
   const criticalMinCss = readFileSync(CRITICAL_CSS_PATH, "utf8").trim();
-  // `css-pending` marks the window before styles.min.css is applied. Server-rendered sections are hidden by
-  // critical.css during it, so a first (uncached) visit never flashes unstyled markup — oversized SVG icons,
-  // default-blue links. It is cleared on load, on error, and after a 6 s failsafe so content can never stay hidden.
-  // Without JS the class is never added, so the markup shows (the <noscript> stylesheet is render-blocking).
-  // One inline script (allowed by hash in the CSP, docs/aidlc/73) instead of onload/onerror attributes, which would need
-  // 'unsafe-hashes'. If the preload finished before the listeners attached (cached), the resource timing entry tells us.
+  // `css-pending` hides uncovered sections until styles.min.css applies. Cleared on load, on error and after 6 s, so
+  // content can never stay hidden. One inline script, because onload attributes would need 'unsafe-hashes' in the CSP
+  // (docs/aidlc/73).
   return `  <style>${criticalMinCss}</style>
   <link rel="preload" href="${stylesHref}" as="style">
   <script>(function(){var r=document.documentElement,l=document.currentScript.previousElementSibling;r.classList.add("css-pending");function d(){r.classList.remove("css-pending")}function s(){l.rel="stylesheet";d()}setTimeout(d,${CSS_PENDING_FAILSAFE_MS});l.addEventListener("load",s);l.addEventListener("error",d);var e=performance.getEntriesByName(l.href)[0];if(e&&e.responseEnd>0)s()})()</script>
@@ -143,7 +134,7 @@ function buildHead(data: Portfolio): string {
   <meta name="keywords" content="${escapeHtml(site.keywords)}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="canonical" href="${escapeHtml(toAbsoluteUrl(site.url, "/"))}">
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg?v=${ASSET_V}">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=${ASSET_V}">
@@ -183,8 +174,7 @@ function buildH1(profile: Profile): string {
   return nameLines
     .map((line, lineIndex) => {
       const gradientClasses = lineIndex === nameLines.length - 1 ? " accent grad" : "";
-      // Static text only — no runtime text binding. Replacing identical text at boot
-      // re-triggers LCP at ~3–4s under mobile throttle (AC1). sync-head keeps these in sync with JSON.
+      // Static text only: replacing it at boot re-triggers LCP.
       return `              <span class="line-wrap">
                 <span class="line-inner${gradientClasses}">${escapeHtml(line)}</span>
               </span>`;
@@ -216,8 +206,18 @@ const data = readPortfolio();
 let html = readFileSync(HTML_PATH, "utf8");
 html = replaceBlock(html, "<!-- SYNC:HEAD:START -->", "<!-- SYNC:HEAD:END -->", buildHead(data));
 html = replaceBlock(html, "<!-- SYNC:H1:START -->", "<!-- SYNC:H1:END -->", buildH1(data.profile));
-html = replaceBlock(html, "<!-- SYNC:HERO-EYEBROW:START -->", "<!-- SYNC:HERO-EYEBROW:END -->", buildHeroEyebrow(data.profile));
-html = replaceBlock(html, "<!-- SYNC:HERO-RATING:START -->", "<!-- SYNC:HERO-RATING:END -->", buildHeroRating(data.profile));
+html = replaceBlock(
+  html,
+  "<!-- SYNC:HERO-EYEBROW:START -->",
+  "<!-- SYNC:HERO-EYEBROW:END -->",
+  buildHeroEyebrow(data.profile),
+);
+html = replaceBlock(
+  html,
+  "<!-- SYNC:HERO-RATING:START -->",
+  "<!-- SYNC:HERO-RATING:END -->",
+  buildHeroRating(data.profile),
+);
 html = replaceBlock(html, "<!-- SYNC:HERO-WM:START -->", "<!-- SYNC:HERO-WM:END -->", buildHeroWatermark(data.profile));
 // Boot-loaded body scripts (data/icons/loader/boot .min.js) and the bismillah SVG carry the
 // same ?v= as the head links.

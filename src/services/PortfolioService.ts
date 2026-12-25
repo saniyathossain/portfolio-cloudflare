@@ -54,7 +54,7 @@ function educationSubtitle(education: Portfolio["education"], fallback: string):
   const topDegree = education[0];
   if (!topDegree) return fallback;
   const city = topDegree.place.split(",")[0]?.trim() ?? "";
-  return `${topDegree.subject}${city ? ` — ${city}` : ""}.`;
+  return `${topDegree.subject}${city ? `, ${city}` : ""}.`;
 }
 
 export class PortfolioService {
@@ -67,9 +67,9 @@ export class PortfolioService {
 
   build(): PortfolioView {
     const portfolio = this.repository.portfolio();
-    const ui = this.repository.ui();
+    const uiConfig = this.repository.uiConfig();
     const now = this.clock();
-    const experienceGroups = groupExperiencesByCompany(portfolio, ui, now);
+    const experienceGroups = groupExperiencesByCompany(portfolio, uiConfig, now);
     const counts: TemplateCounts = {
       years: wholeYearsSince(portfolio.profile.experienceStartDate, portfolio.profile.experienceYearsOffset, now),
       roles: portfolio.experiences.length,
@@ -88,8 +88,8 @@ export class PortfolioService {
         experience: fillTemplate(portfolio.sections.experience, { ...counts }),
         education: educationSubtitle(portfolio.education, portfolio.sections.education),
       },
-      stats: withDerivedStatValues(portfolio.stats, counts, ui.derivedStats),
-      partners: toPartnerViews(experienceGroups, portfolio.partners, ui.partnerFallbackColor),
+      stats: withDerivedStatValues(portfolio.stats, counts, uiConfig.derivedStats),
+      partners: toPartnerViews(experienceGroups, portfolio.partners, uiConfig.partnerFallbackColor),
       experienceGroups,
       currentYear: now.getFullYear(),
       phoneHref: portfolio.profile.phone.replace(/[^\d+]/g, ""),

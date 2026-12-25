@@ -103,8 +103,8 @@ export function rowTint(index: number, tints: readonly string[]): string {
 }
 
 /**
- * easeOutCubic for the first 90% of progress, then a ~2.5% overshoot-and-settle so a rolling number ticks
- * slightly past its target and lands back exactly on it (same curve as the stat counters).
+ * easeOutCubic for the first 90% of progress, then a ~2.5% overshoot-and-settle so a rolling number ticks slightly past
+ * its target and lands back exactly on it (same curve as the stat counters).
  */
 export function easeOutCubicOvershoot(progress: number): number {
   if (progress < OVERSHOOT_START) return 1 - Math.pow(1 - progress / OVERSHOOT_START, EXPONENT_CUBIC);

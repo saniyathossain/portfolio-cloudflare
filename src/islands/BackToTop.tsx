@@ -9,9 +9,8 @@ interface BackToTopProps {
 }
 
 /**
- * Floating "scroll to top" control. An invisible marker at the top of the page, as tall as the reveal distance, is watched
- * with an IntersectionObserver: the button shows once the marker has scrolled out of view. No scroll listener and no
- * `scrollY` read, so mounting never forces a synchronous layout (PageSpeed "forced reflow").
+ * Floating "scroll to top" control. No scroll listener and no `scrollY` read, so mounting never forces a synchronous
+ * layout (PageSpeed "forced reflow").
  */
 export default function BackToTop({ iconHtml, ariaLabel, revealAfterPx }: BackToTopProps) {
   const [isVisible, setIsVisible] = useState(false);

@@ -1,4 +1,6 @@
+import { EnvVar } from "../../enums/EnvVar";
 import { LogDriver } from "../../enums/LogDriver";
+import { LogFormat } from "../../enums/LogFormat";
 import { parseLogLevel } from "../../lib/logLevel";
 import type { ChannelConfig, LoggingConfig } from "../../types/LoggingConfig";
 import { ConsoleChannel } from "./channels/ConsoleChannel";
@@ -20,6 +22,7 @@ interface ChannelBuildContext {
   readonly config: LoggingConfig;
   readonly environment: LogEnvironment;
   readonly depth: number;
+  readonly format: LogFormat;
 }
 
 type ChannelOf<TDriver extends LogDriver> = Extract<ChannelConfig, { driver: TDriver }>;
@@ -28,8 +31,10 @@ type ChannelOf<TDriver extends LogDriver> = Extract<ChannelConfig, { driver: TDr
 const CHANNEL_FACTORIES: {
   readonly [TDriver in LogDriver]: (config: ChannelOf<TDriver>, context: ChannelBuildContext) => LogChannel;
 } = {
-  [LogDriver.Stderr]: (config, { name }) => new ConsoleChannel(name, "stderr", config.level, config.maxLevel),
-  [LogDriver.Stdout]: (config, { name }) => new ConsoleChannel(name, "stdout", config.level, config.maxLevel),
+  [LogDriver.Stderr]: (config, { name, format }) =>
+    new ConsoleChannel(name, "stderr", config.level, config.maxLevel, console, format),
+  [LogDriver.Stdout]: (config, { name, format }) =>
+    new ConsoleChannel(name, "stdout", config.level, config.maxLevel, console, format),
   [LogDriver.Kv]: (config, { name, environment }) => {
     const binding = environment[config.binding];
     return new KvChannel(name, isKvStore(binding) ? binding : undefined, config.level, {
@@ -64,13 +69,23 @@ export interface CreateLoggerInput {
   readonly requestId: string;
 }
 
+function parseLogFormat(value: unknown): LogFormat | undefined {
+  return Object.values(LogFormat).find((candidate) => candidate === value);
+}
+
 /** `LOG_CHANNEL` (Worker var) overrides the configured default, e.g. `LOG_CHANNEL=stderr` or `silent`. */
 export function createLogger(input: CreateLoggerInput): Logger {
-  const requested = input.environment["LOG_CHANNEL"];
+  const requested = input.environment[EnvVar.LogChannel];
   const channelName =
     typeof requested === "string" && requested in input.config.channels ? requested : input.config.default;
-  const minimumFromEnvironment = parseLogLevel(input.environment["LOG_LEVEL"]);
-  const channel = resolveChannel({ name: channelName, config: input.config, environment: input.environment, depth: 0 });
+  const minimumFromEnvironment = parseLogLevel(input.environment[EnvVar.LogLevel]);
+  const channel = resolveChannel({
+    name: channelName,
+    config: input.config,
+    environment: input.environment,
+    depth: 0,
+    format: parseLogFormat(input.environment[EnvVar.LogFormat]) ?? input.config.format,
+  });
 
   return new Logger(channel, {
     actor: input.actor,

@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * Critical-CSS parity guard: the inlined critical CSS is what paints first; the full stylesheet arrives later. If the
- * two disagree about layout, the page jumps when the stylesheet lands (layout shift). This loads the page with
- * styles.min.css held back for STYLESHEET_DELAY_MS, measures every above-the-fold landmark while only the critical CSS
- * is applied, then again once the full stylesheet has landed, and compares the two.
- *   BASE=http://127.0.0.1:8800/ node scripts/critical-parity-check.ts   (exit 1 when any box differs by more than TOLERANCE_PX)
+ * Critical-CSS parity guard: measures the above-the-fold landmarks with the critical CSS alone, then with the full
+ * stylesheet, and compares them.
+ * BASE=http://127.0.0.1:8800/ node scripts/critical-parity-check.ts   (exit 1 when any box differs by more than TOLERANCE_PX)
  */
 import type { Page } from "puppeteer-core";
 import { launchBrowser, requireEnv, sleep } from "./lib/browser.ts";
@@ -35,19 +33,33 @@ const LANDMARKS = [
 type Boxes = Record<string, readonly [number, number, number, number] | null>;
 
 async function measure(page: Page): Promise<Boxes> {
-  return page.evaluate((selectors) => {
-    const result: Record<string, [number, number, number, number] | null> = {};
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (!element) {
-        result[selector] = null;
-        continue;
+  return page.evaluate(
+    (selectors) => {
+      const result: Record<string, [number, number, number, number] | null> = {};
+      for (const selector of selectors) {
+        const element = document.querySelector(selector);
+        if (!element) {
+          result[selector] = null;
+          continue;
+        }
+        const box = element.getBoundingClientRect();
+        result[selector] = [
+          Math.round(box.left * 10) / 10,
+          Math.round(box.top * 10) / 10,
+          Math.round(box.width * 10) / 10,
+          Math.round(box.height * 10) / 10,
+        ];
       }
-      const box = element.getBoundingClientRect();
-      result[selector] = [Math.round(box.left * 10) / 10, Math.round(box.top * 10) / 10, Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10];
-    }
-    return result;
-  }, [...LANDMARKS]);
+      return result;
+    },
+    [...LANDMARKS],
+  );
+}
+
+/** 0 when the landmark is missing in either state: there is nothing to compare. */
+function largestShift(before: Boxes[string] | undefined, after: Boxes[string] | undefined): number {
+  if (!before || !after) return 0;
+  return Math.max(...before.map((value, side) => Math.abs(value - (after[side] ?? 0))));
 }
 
 const browser = await launchBrowser();
@@ -55,6 +67,8 @@ let failures = 0;
 for (const [width, height] of VIEWPORTS) {
   const page = await browser.newPage();
   await page.setViewport({ width, height });
+  // The entrance moves these boxes on purpose; only layout differences count here.
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setRequestInterception(true);
   page.on("request", (request) => {
     if (request.url().includes("styles.min.css")) setTimeout(() => void request.continue(), STYLESHEET_DELAY_MS);
@@ -62,21 +76,19 @@ for (const [width, height] of VIEWPORTS) {
   });
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await sleep(CRITICAL_ONLY_AT_MS);
-  // Web fonts are part of the critical state too: measuring before Inter has settled would flag a font swap, not a CSS gap.
+  // Web fonts are part of the critical state too: measuring before the web fonts have settled would flag a font swap, not a CSS gap.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const criticalOnly = await measure(page);
   await sleep(FULL_AT_MS - CRITICAL_ONLY_AT_MS);
   const full = await measure(page);
   await page.close();
-  for (const selector of LANDMARKS) {
-    const before = criticalOnly[selector];
-    const after = full[selector];
-    if (!before || !after) continue;
-    const worst = Math.max(...before.map((value, index) => Math.abs(value - (after[index] ?? 0))));
-    if (worst > TOLERANCE_PX) {
-      failures++;
-      logWarn(`critical parity ${String(width)}px  ${selector}  critical-only ${before.join(",")}  full ${after.join(",")}`);
-    }
+  for (const selector of LANDMARKS.filter(
+    (landmark) => largestShift(criticalOnly[landmark], full[landmark]) > TOLERANCE_PX,
+  )) {
+    failures++;
+    logWarn(
+      `critical parity ${String(width)}px  ${selector}  critical-only ${String(criticalOnly[selector])}  full ${String(full[selector])}`,
+    );
   }
 }
 await browser.close();

@@ -1,10 +1,4 @@
-/**
- * Pointer / motion capabilities, read once when the bundle loads (same moment the legacy IIFE read them).
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Pointer and motion capabilities, read once at load. */
 import { prefersReducedMotion } from "../../../lib/browser/reducedMotion";
 const reduce = prefersReducedMotion();
 const finePointer = window.matchMedia("(pointer: fine)").matches;

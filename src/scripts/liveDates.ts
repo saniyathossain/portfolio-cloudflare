@@ -1,8 +1,7 @@
 import { tenureOfPeriod, tenureOfPeriods } from "../lib/tenure";
 
 /**
- * The page is rendered at build time, but "Present" tenures and the footer year must stay accurate
- * without a rebuild. This refreshes just those labels in the browser (the build-time text is the fallback).
+ * The page is rendered at build time, but "Present" tenures and the footer year must stay accurate without a rebuild.
  */
 function refreshLiveDates(now: Date): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-tenure-period]")) {

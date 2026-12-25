@@ -4,11 +4,7 @@ import type { LogRepository } from "./LogRepository";
 import type { VitalsRepository } from "./VitalsRepository";
 import type { LogEnvironment } from "../logging/createLogger";
 
-/**
- * Where the active connection becomes a concrete repository (Laravel's service-container bindings). Callers get the
- * interface only. The ORM-backed classes are imported here, on demand: a request with no database connection (or one that
- * never reaches a repository, like every static page) pays nothing for the ORM.
- */
+/** Where the active connection becomes a concrete repository (Laravel's service-container bindings). */
 export async function createVitalsRepository(
   environment: LogEnvironment,
   retentionDays: number,

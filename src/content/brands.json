@@ -193,8 +193,8 @@
     },
     "docker": {
       "icon": "docker",
-      "color": "#2496ED",
-      "tint": "#52A8E0"
+      "color": "#1D63ED",
+      "tint": "#5B8DEF"
     },
     "git": {
       "icon": "git",

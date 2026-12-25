@@ -1,0 +1,64 @@
+# There is no image for this site (it runs on Cloudflare Workers). This list keeps any future or ad-hoc build context small
+# and free of secrets. A bare name only matches the root of the context, so names that can sit anywhere start with **/.
+
+# Git and CI
+.git
+.github
+
+# Secrets: never in an image
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
+**/.secrets
+**/*.pem
+**/*.key
+**/*.p8
+**/*.p12
+**/*.pfx
+**/*.crt
+**/id_rsa*
+**/id_ed25519*
+**/credentials*.json
+**/service-account*.json
+**/.npmrc.local
+
+# AI assistants: settings, skills, rules and what their tools write
+**/.agents
+**/.claude
+**/.codex
+**/.cursor
+**/.impeccable
+**/.unslop
+**/.diagram-design
+**/.security-audit
+**/.playwright-mcp
+**/graphify-out
+**/_bmad-output
+CLAUDE.md
+skills-lock.json
+
+# Docs and archives
+docs
+/legacy
+
+# Dependencies, caches, build output (rebuilt inside the image)
+**/node_modules
+dist
+.astro
+.wrangler
+**/.vite
+**/.cache
+**/.eslintcache
+**/*.tsbuildinfo
+coverage
+playwright-report
+test-results
+**/*.log
+
+# Editors, OS
+**/.vscode
+**/.idea
+**/.DS_Store

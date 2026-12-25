@@ -115,9 +115,9 @@ describe("ClientHintsReader", () => {
 });
 
 describe("ClientProfileService", () => {
-  const requestWith = (headers: Record<string, string>, cf?: object) => {
+  const requestWith = (headers: Record<string, string>, edgeProperties?: object) => {
     const request = new Request("https://saniyat.com/api/contact", { method: "POST", headers });
-    if (cf) Object.defineProperty(request, "cf", { value: cf });
+    if (edgeProperties) Object.defineProperty(request, "cf", { value: edgeProperties });
     return request;
   };
 

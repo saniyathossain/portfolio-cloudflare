@@ -97,7 +97,8 @@
     "navScrollMs": 80,
     "modalResetMs": 300,
     "liquidWarpMs": 700,
-    "scrollOffsetPx": 12,
+    "scrollSettle": { "pollMs": 120, "tolerancePx": 4, "maxCorrections": 3 },
+    "scrollOffsetPx": 36,
     "navOverlay": {
       "ariaLabel": "Navigation menu",
       "closeLabel": "Close",
@@ -118,9 +119,9 @@
   },
   "editorial": {
     "motionMs": {
-      "lensTravel": 440,
-      "exit": 170,
-      "enter": 480,
+      "reflow": 440,
+      "exit": 120,
+      "enter": 620,
       "reducedEnter": 80,
       "countUp": 620,
       "dockUnlock": 460
@@ -128,7 +129,6 @@
     "tilt": { "maxDeg": 1.2, "stiffness": 0.22, "settleThreshold": 0.005 },
     "settleMarginMs": 80,
     "reflowTolerancePx": 2,
-    "lensTravelThresholdPx": 4,
     "countRevealThreshold": 0.4,
     "fallbackEase": "cubic-bezier(0.23, 0.84, 0.35, 1)",
     "reducedMotionQuery": "(prefers-reduced-motion: reduce)",
@@ -136,13 +136,25 @@
     "dateLocale": "en-GB",
     "dateTimeSuffix": "T12:00:00",
     "rowTints": ["blue", "teal", "purple"],
-    "fallbackExcerpt": "Notes on backend craft, APIs, and shipping reliable systems.",
+    "fallbackExcerpt": "Backend notes on Laravel, MySQL, Redis and Docker.",
     "fallbackPlatformIcon": "medium",
     "iconClasses": { "sm": "ui-icon ui-icon--sm", "md": "ui-icon ui-icon--md" },
     "tabs": [
       { "key": "all", "label": "All", "icon": null, "ci": "blue", "match": { "mode": "all", "value": "" } },
-      { "key": "dev.to", "label": "dev.to", "icon": "devto", "ci": "teal", "match": { "mode": "includes", "value": "dev" } },
-      { "key": "Medium", "label": "Medium", "icon": "medium", "ci": "purple", "match": { "mode": "equals", "value": "medium" } }
+      {
+        "key": "dev.to",
+        "label": "dev.to",
+        "icon": "devto",
+        "ci": "teal",
+        "match": { "mode": "includes", "value": "dev" }
+      },
+      {
+        "key": "Medium",
+        "label": "Medium",
+        "icon": "medium",
+        "ci": "purple",
+        "match": { "mode": "equals", "value": "medium" }
+      }
     ]
   },
   "clock": {

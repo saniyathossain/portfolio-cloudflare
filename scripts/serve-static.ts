@@ -1,7 +1,6 @@
 /**
- * Tiny static file server WITH gzip, for fair performance comparisons: Python's http.server sends everything
- * uncompressed, which exaggerates the cost of larger HTML (the Cloudflare edge compresses text responses).
- *   node scripts/serve-static.ts <directory> <port>
+ * Static file server with gzip, for fair performance comparisons.
+ * node scripts/serve-static.ts <directory> <port>
  */
 import { createReadStream, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -14,12 +13,28 @@ const DEFAULT_MIME_TYPE = "application/octet-stream";
 const URL_PARSE_BASE = "http://x";
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2",
-  ".webmanifest": "application/manifest+json", ".xml": "application/xml", ".txt": "text/plain",
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".woff2": "font/woff2",
+  ".webmanifest": "application/manifest+json",
+  ".xml": "application/xml",
+  ".txt": "text/plain",
 };
 const COMPRESSIBLE_EXTENSIONS: ReadonlySet<string> = new Set([
-  ".html", ".css", ".js", ".json", ".svg", ".webmanifest", ".xml", ".txt",
+  ".html",
+  ".css",
+  ".js",
+  ".json",
+  ".svg",
+  ".webmanifest",
+  ".xml",
+  ".txt",
 ]);
 
 const [rootDirectory, portText] = process.argv.slice(2);

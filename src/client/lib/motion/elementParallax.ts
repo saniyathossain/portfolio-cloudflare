@@ -1,15 +1,4 @@
-/**
- * Generic depth parallax for any [data-parallax] element — transform-only, in-view only, cheap. Speed is the attribute
- * value (data-parallax="0.05"); data-parallax-speed is kept as a legacy alias. Position/height/speed are read once per
- * collect (load + resize), not per scroll frame — calling getBoundingClientRect() inside the scroll rAF forces a
- * synchronous layout every frame for every element. Instead each element's document-relative top (rect.top + scrollY at
- * collect time, which stays valid as the page scrolls) is cached and the viewport-relative top is derived per frame with
- * plain arithmetic (docTop - scrollY).
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Generic depth parallax for any [data-parallax] element — transform-only, in-view only, cheap. */
 import { motionEnvironment } from "./environment";
 
 const { reduce, canEnhance, parallaxScale } = motionEnvironment;
@@ -51,11 +40,7 @@ function writeParallaxY(entry: ParallaxEntry, offset: number): void {
   entry.element.style.setProperty("--parallax-y", `${offset.toFixed(1)}px`);
 }
 
-/**
- * Persistent loop shared across all [data-parallax] elements in one rAF chain (not one loop per element) — keeps
- * stepping every frame until every element's lerp has converged to its current target, then stops;
- * applyElementParallax() only updates targets and (re)kicks this loop, it never advances the lerp itself.
- */
+/** One rAF loop for all [data-parallax] elements. */
 function settleElementFloat(): void {
   let anyActive = false;
   for (const entry of parallaxEntries) {

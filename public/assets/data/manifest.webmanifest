@@ -1,14 +1,13 @@
 {
   "id": "/",
-  "name": "Saniyat Hossain — Staff Software Engineer",
+  "name": "Saniyat Hossain, Staff Software Engineer",
   "short_name": "Saniyat",
-  "description": "Staff Software Engineer — backend, microservices, and AI-assisted delivery.",
+  "description": "Staff Software Engineer: backend, microservices and AI-assisted delivery.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#ffffff",
-  "theme_color": "#0a0a0a",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/assets/img/favicon.svg",

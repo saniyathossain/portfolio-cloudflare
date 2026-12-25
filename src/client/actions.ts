@@ -1,10 +1,6 @@
 /**
- * Delegated UI actions for the shell (menu, contact modal, section navigation, hash navigation) — replaces the
- * Alpine handlers openMenu/closeMenu/openModal/closeModal/navGo/scrollTo (docs/aidlc/55). One document-level click
- * listener reads `data-action` / `data-nav-target` / `data-scroll-target` attributes, so triggers work before any
- * island has hydrated; state lives in src/stores/ui.ts and the Preact islands render it.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
+ * Delegated shell actions (docs/aidlc/55): one click listener reads `data-action`, `data-nav-target` and
+ * `data-scroll-target`, so triggers work before any island hydrates. State lives in src/stores/ui.ts.
  */
 import { shell } from "../content/ui.json";
 import { scrollToTop } from "../lib/browser/scroll";
@@ -61,9 +57,7 @@ function handleKeydown(event: KeyboardEvent): void {
 
 /** Keeps the header Menu button (outside the overlay island) in sync with the store. */
 function syncMenuButton({ menuOpen }: ShellState): void {
-  const button = document.querySelector<HTMLElement>(
-    `.site-header .menu-btn[data-action='${ShellAction.ToggleMenu}']`,
-  );
+  const button = document.querySelector<HTMLElement>(`.site-header .menu-btn[data-action='${ShellAction.ToggleMenu}']`);
   if (!button) return;
   button.setAttribute("aria-expanded", String(menuOpen));
   button.setAttribute("aria-label", menuOpen ? shell.menuButton.closeAriaLabel : shell.menuButton.openAriaLabel);

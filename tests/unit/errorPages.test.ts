@@ -31,7 +31,9 @@ describe("error page content", () => {
 
   it("only reports services that exist in the catalog", () => {
     for (const [pageKey, page] of pages) {
-      for (const service of page.services) expect(catalog.terminal.services.catalog, `${pageKey}/${service.id}`).toHaveProperty(service.id);
+      for (const service of page.services) {
+        expect(catalog.terminal.services.catalog, `${pageKey}/${service.id}`).toHaveProperty(service.id);
+      }
     }
     const broken = structuredClone(rawErrors);
     broken.pages["server-error"].services.push({ id: "nope", state: "ok" });

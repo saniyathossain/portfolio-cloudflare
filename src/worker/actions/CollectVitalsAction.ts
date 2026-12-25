@@ -1,3 +1,4 @@
+import { environmentText } from "../support/environmentText";
 import { EnvVar } from "../../enums/EnvVar";
 import { HttpStatus } from "../../enums/HttpStatus";
 import type { SecurityConfig } from "../../types/SecurityConfig";
@@ -8,7 +9,7 @@ import { readBoundedText } from "../http/readBoundedText";
 import type { Logger } from "../logging/Logger";
 import type { VitalsRepository } from "../repositories/VitalsRepository";
 import { isSameOriginRequest } from "../security/originGuard";
-import { createRateLimiter } from "../security/rateLimiter";
+import { createRateLimiter, type MemoryCounters } from "../security/rateLimiter";
 import { parseVitalsPayload } from "../security/vitalsPayload";
 import { readEnvironmentFlag } from "../services/FeatureFlags";
 import type { ClientProfileService } from "../services/ClientProfileService";
@@ -18,18 +19,14 @@ export interface CollectVitalsDependencies {
   readonly clientProfiles: ClientProfileService;
   readonly vitalsConfig: VitalsConfig;
   /** Isolate-local counters, used when neither the rate-limit binding nor KV is available. */
-  readonly memoryCounters: Map<string, number>;
+  readonly memoryCounters: MemoryCounters;
 }
 
 function noContent(): Response {
   return new Response(null, { status: HttpStatus.NoContent, headers: { "Cache-Control": "no-store" } });
 }
 
-/**
- * `POST /api/vitals`: the page's `sendBeacon` lands here. It is deliberately quiet: anything unusable (feature off, bot,
- * cross-origin, over the rate limit, malformed) is answered 204 with nothing stored, so the endpoint reveals nothing and
- * a failing store never shows in the visitor's console. Only the method (405) and body size (413) get an error status.
- */
+/** `POST /api/vitals`: the page's `sendBeacon` lands here. */
 export class CollectVitalsAction {
   constructor(private readonly dependencies: CollectVitalsDependencies) {}
 
@@ -43,17 +40,17 @@ export class CollectVitalsAction {
     if (request.method !== "POST") {
       return jsonResponse({ error: "method_not_allowed" }, HttpStatus.MethodNotAllowed, { Allow: "POST" });
     }
-    const { clientProfiles, vitalsConfig, memoryCounters } = this.dependencies;
+    const { clientProfiles, memoryCounters } = this.dependencies;
     const profile = clientProfiles.profile(request);
     if (!this.isAccepting(request, environment, profile.bot.isBot)) return noContent();
 
     const meta = describeRequestMeta(request, clientProfiles);
     const vitalsLogger = logger.forActor("CollectVitalsAction");
-    const decision = await createRateLimiter(environment, memoryCounters).consume(
-      "vitals",
-      meta.ip,
-      config.rateLimits.vitals,
-    );
+    const decision = await createRateLimiter(
+      environment,
+      memoryCounters,
+      config.abuseProtection.ipv6PrefixGroups,
+    ).consume("vitals", meta.ip, config.rateLimits.vitals);
     if (!decision.allowed) return noContent();
 
     // No database connected: say so (warn, so it shows on stderr) and stop before reading or parsing anything.
@@ -70,12 +67,7 @@ export class CollectVitalsAction {
     const rawBody = await readBoundedText(request, config.limits.maxVitalsBodyBytes);
     if (rawBody === undefined) return jsonResponse({ error: "payload_too_large" }, HttpStatus.PayloadTooLarge);
 
-    let payload: VitalsPayload | undefined;
-    try {
-      payload = parseVitalsPayload(JSON.parse(rawBody), vitalsConfig);
-    } catch {
-      return noContent();
-    }
+    const payload = this.parsePayload(rawBody);
     if (!payload) return noContent();
 
     const row = this.toStored(payload, profile);
@@ -84,11 +76,19 @@ export class CollectVitalsAction {
     return noContent();
   }
 
+  /** Undefined for a body that is not JSON or not a valid measurement. */
+  private parsePayload(rawBody: string): VitalsPayload | undefined {
+    try {
+      return parseVitalsPayload(JSON.parse(rawBody), this.dependencies.vitalsConfig);
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Feature on, same-origin and not a bot. */
   private isAccepting(request: Request, environment: WorkerEnvironment, isBot: boolean): boolean {
-    const enabled = environment[EnvVar.RumEnabled];
     return (
-      readEnvironmentFlag(typeof enabled === "string" ? enabled : undefined) === true &&
+      readEnvironmentFlag(environmentText(environment, EnvVar.RumEnabled)) === true &&
       isSameOriginRequest(request) &&
       !isBot
     );

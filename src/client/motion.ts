@@ -1,26 +1,17 @@
 /**
  * Motion — pointer specular + scroll parallax (vanilla, always on desktop); magnetic CTAs + hero tilt (own rAF spring).
- * Thin entry: each effect lives in src/client/lib/motion/. Boots on `portfolio-ready`; reduced-motion does nothing.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
  */
+import { onPortfolioReady } from "./lib/pageReady";
 import { clockTapZoom, liquidTouch } from "./lib/motion/touch";
 import { motionEnvironment } from "./lib/motion/environment";
 import { pauseOffscreenDecor, settleHeroBeam } from "./lib/motion/decor";
 import { applyParallax, heroSpatial } from "./lib/motion/heroParallax";
+import { setupLens } from "./lib/motion/lens";
 import { magnetic, specular, tilt } from "./lib/motion/pointerEffects";
 import { pillFlip } from "./lib/motion/pillFlip";
 import { setupPillRowReflow } from "./lib/motion/pillReflow";
 import { pillTap } from "./lib/motion/pillTap";
 import { scrollParallax } from "./lib/motion/scrollParallax";
-
-declare global {
-  interface Window {
-    __portfolioReady?: boolean;
-  }
-}
 
 function enhancePointerTargets(): void {
   if (!motionEnvironment.canEnhance) return;
@@ -47,9 +38,9 @@ function boot(): void {
 }
 
 function bootstrap(): void {
+  setupLens(); // a still effect, so it also runs under reduced motion
   if (motionEnvironment.reduce) return; // reduced-motion: nothing animates.
-  window.addEventListener("portfolio-ready", boot);
-  if (window.__portfolioReady) boot();
+  onPortfolioReady(boot);
 }
 
 bootstrap();

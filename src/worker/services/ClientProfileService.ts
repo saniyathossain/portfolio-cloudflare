@@ -28,8 +28,8 @@ function refineOs(os: NamedVersion, hintPlatform: string, hintPlatformVersion: s
 }
 
 /**
- * Builds the full {@link ClientProfile} for a request by composing three single-purpose readers (User-Agent,
- * Client Hints, network/TLS). Single responsibility each, one place that knows how they combine.
+ * Builds the full {@link ClientProfile} for a request by composing three single-purpose readers (User-Agent, Client
+ * Hints, network/TLS).
  */
 export class ClientProfileService {
   constructor(

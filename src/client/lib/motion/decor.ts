@@ -1,17 +1,7 @@
-/**
- * Decorative infinite CSS animations: pause them while off-screen, freeze the hero beam once it has revealed.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Decorative infinite CSS animations: pause them while off-screen, freeze the hero beam once it has revealed. */
 import { motionEnvironment } from "./environment";
 
-/**
- * .beam conic-rotate and create-band pulse/float were only paused on html.is-idle — they kept repainting while merely
- * scrolled off-screen. One shared observer adds .is-paused (CSS: animation-play-state: paused) so scrolling past them
- * costs nothing.
- */
+/** One shared observer pauses decorations that are scrolled out of view. */
 export function pauseOffscreenDecor(): void {
   if (motionEnvironment.reduce || !("IntersectionObserver" in window)) return;
   const targets = document.querySelectorAll(".beam, .create-band--flow");

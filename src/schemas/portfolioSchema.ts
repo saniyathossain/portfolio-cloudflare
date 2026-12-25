@@ -268,7 +268,7 @@ function addVocabularyIssue(
 }
 
 /** Structure comes from the shape above; which values are legal vocabulary comes from ui.json, so adding one is a JSON edit. */
-export function createPortfolioSchema(ui: UiConfig) {
+export function createPortfolioSchema(uiConfig: UiConfig) {
   return portfolioShapeSchema.superRefine((portfolio, context) => {
     portfolio.experiences.forEach((experience, index) => {
       if (experience.companySlug in portfolio.companies) return;
@@ -279,13 +279,23 @@ export function createPortfolioSchema(ui: UiConfig) {
       });
     });
     portfolio.articles.forEach((article, index) => {
-      addVocabularyIssue(context, ["articles", index, "platform"], article.platform, ui.vocabulary.articlePlatforms);
+      addVocabularyIssue(
+        context,
+        ["articles", index, "platform"],
+        article.platform,
+        uiConfig.vocabulary.articlePlatforms,
+      );
     });
     portfolio.heroCards.forEach((card, index) => {
-      addVocabularyIssue(context, ["heroCards", index, "tint"], card.tint, ui.vocabulary.heroCardTints);
+      addVocabularyIssue(context, ["heroCards", index, "tint"], card.tint, uiConfig.vocabulary.heroCardTints);
     });
     portfolio.createBand.forEach((item, index) => {
-      addVocabularyIssue(context, ["createBand", index, "variant"], item.variant, ui.vocabulary.createBandVariants);
+      addVocabularyIssue(
+        context,
+        ["createBand", index, "variant"],
+        item.variant,
+        uiConfig.vocabulary.createBandVariants,
+      );
     });
   });
 }

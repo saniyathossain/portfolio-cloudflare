@@ -15,8 +15,14 @@ describe("pickSetting", () => {
 
 describe("applyBuildEnvironment", () => {
   it("overrides only the variables that are set", () => {
-    const result = applyBuildEnvironment(site, { [BUILD_ENV.turnstileSiteKey]: "0xKEY", [BUILD_ENV.cloudflareAnalyticsToken]: "tok123" });
-    expect(result).toEqual({ turnstileSiteKey: "0xKEY", analytics: { googleId: "G-FROMJSON", cloudflareToken: "tok123" } });
+    const result = applyBuildEnvironment(site, {
+      [BUILD_ENV.turnstileSiteKey]: "0xKEY",
+      [BUILD_ENV.cloudflareAnalyticsToken]: "tok123",
+    });
+    expect(result).toEqual({
+      turnstileSiteKey: "0xKEY",
+      analytics: { googleId: "G-FROMJSON", cloudflareToken: "tok123" },
+    });
   });
   it("returns the JSON values when nothing is set and does not mutate the input", () => {
     expect(applyBuildEnvironment(site, {})).toEqual(site);

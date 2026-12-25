@@ -21,7 +21,7 @@ DDoS, and script injection through a compromised third-party script (CSP).
 | 2 | Maintenance gate | unchanged (503, `?preview=<ADMIN_TOKEN>` bypass) | `MAINTENANCE_MODE` |
 | 3 | Origin guard (`originGuard.ts`) | `POST /api/contact` must come from the same origin (`Origin` / `Sec-Fetch-Site`); foreign → 403 + HIGH event | — |
 | 4 | Body cap (`readBoundedText`) | Content-Length checked and the stream itself capped (16 KB) → 413; never buffers an unbounded body | `limits.maxContactBodyBytes` |
-| 5 | Rate limits (`rateLimiter.ts`) | contact 3 / 10 min / IP counted only for submissions that pass validation (a typo is not spam), admin failures 5 / 15 min / IP → lockout, CSP reports 20 / min. Backend order: Workers Rate Limiting binding `RATE_LIMITER` (atomic) → KV (durable, shared) → isolate memory (free, best-effort). Fails open on infrastructure errors | `security.json` → `rateLimits` |
+| 5 | Rate limits (`rateLimiter.ts`) | contact 3 / 10 min / IP counted only for submissions that pass validation (a typo is not spam), admin failures 5 / 15 min / IP → lockout, CSP reports 20 / min. Site and API flood limits, stores and bans: doc 77. Fails open on infrastructure errors | `security.json` → `rateLimits` |
 | 6 | Honeypot | hidden field `company` (class `.hp-field`, off-screen, `tabindex=-1`, `aria-hidden`); a filled value gets a fake 200 and nothing is stored | `security.json` → `honeypotField` |
 | 7 | Payload validation (`contactPayload.ts`) | non-object body → 400; non-string values are empty (no `String({})` coercion); control chars stripped; **line breaks stripped from name/email and `<>"\` from the email display name — this closes a real mail-header-injection hole** (`name` went into `Reply-To` unescaped); length + email shape checks | `limits.*` |
 | 8 | Turnstile | enforced once `TURNSTILE_SECRET` is set (unchanged) | secret |
@@ -62,8 +62,8 @@ reference id on the shell-console page.
 ## What cannot live in code (Cloudflare dashboard checklist)
 Volumetric (L3/L4/L7) DDoS is absorbed by Cloudflare's network before the Worker runs; the Worker layers above only handle
 what gets through. Recommended zone settings (free plan covers all of these):
-1. Security → WAF → **Rate limiting rule**: `/api/*` → 10 requests / 10 s per IP → block 10 min (also covers the
-   KV-counter's eventual-consistency gap).
+1. Security → WAF → **Rate limiting rule**: all paths, about 100 requests / 10 s per IP, action Block. The free plan only offers a 10 s
+   counting period and a 10 s block, so this caps a flood; longer bans come from the Worker (doc 77).
 2. Security → Settings → **Bot Fight Mode** on; Security Level Medium; Browser Integrity Check on; add a managed
    challenge rule for `/api/*` with `cf.threat_score > 20`.
 3. **Under Attack Mode** is the emergency switch during a live flood.

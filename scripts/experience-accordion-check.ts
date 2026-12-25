@@ -1,6 +1,6 @@
 /**
  * Drives the Experience accordion like a visitor and prints the state after each step.
- *   BASE=http://127.0.0.1:8814/ WIDTH=1440 [REDUCED=1] node scripts/experience-accordion-check.ts
+ * BASE=http://127.0.0.1:8814/ WIDTH=1440 [REDUCED=1] node scripts/experience-accordion-check.ts
  */
 import { centerAndClickHandle, launchBrowser, requireEnv, sleep } from "./lib/browser.ts";
 
@@ -41,30 +41,27 @@ await page.goto(BASE, { waitUntil: "networkidle0", timeout: NAVIGATION_TIMEOUT_M
 await sleep(AFTER_LOAD_MS);
 
 const snapshot = (): Promise<ItemSnapshot[]> =>
-  page.evaluate(
-    (limit) => {
-      const requireIn = (root: ParentNode, selector: string): HTMLElement => {
-        const found = root.querySelector<HTMLElement>(selector);
-        if (!found) throw new Error(`Missing ${selector}`);
-        return found;
+  page.evaluate((limit) => {
+    const requireIn = (root: ParentNode, selector: string): HTMLElement => {
+      const found = root.querySelector<HTMLElement>(selector);
+      if (!found) throw new Error(`Missing ${selector}`);
+      return found;
+    };
+    return [...document.querySelectorAll(".exp-item")].slice(0, limit).map((item) => {
+      const panel = requireIn(item, ".exp-details");
+      return {
+        expanded: requireIn(item, ".exp-row").getAttribute("aria-expanded"),
+        open: panel.classList.contains("is-open"),
+        inert: panel.hasAttribute("inert"),
+        height: panel.style.height,
+        overflow: panel.style.overflow,
+        items: panel.querySelectorAll(".exp-details__list li").length,
+        pills: panel.querySelectorAll(".brand-pill").length,
+        renderedHeight: Math.round(panel.getBoundingClientRect().height),
+        chevron: requireIn(item, ".exp-row__chev").getAttribute("class"),
       };
-      return [...document.querySelectorAll(".exp-item")].slice(0, limit).map((item) => {
-        const panel = requireIn(item, ".exp-details");
-        return {
-          expanded: requireIn(item, ".exp-row").getAttribute("aria-expanded"),
-          open: panel.classList.contains("is-open"),
-          inert: panel.hasAttribute("inert"),
-          height: panel.style.height,
-          overflow: panel.style.overflow,
-          items: panel.querySelectorAll(".exp-details__list li").length,
-          pills: panel.querySelectorAll(".brand-pill").length,
-          renderedHeight: Math.round(panel.getBoundingClientRect().height),
-          chevron: requireIn(item, ".exp-row__chev").getAttribute("class"),
-        };
-      });
-    },
-    SNAPSHOT_ITEM_LIMIT,
-  );
+    });
+  }, SNAPSHOT_ITEM_LIMIT);
 const clickRow = async (index: number): Promise<void> => {
   const row = (await page.$$(".exp-row"))[index];
   if (!row) throw new Error(`Experience row ${index} not found`);

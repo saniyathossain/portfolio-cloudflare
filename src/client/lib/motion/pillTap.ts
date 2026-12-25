@@ -1,11 +1,4 @@
-/**
- * Touch brand-pill reveal — gated on html.touch-pills (boot.js). Mutually exclusive with pillFlip (fine-pointer). Opens
- * one pill; auto-closes on other-pill / outside tap / scroll / timer.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Touch brand-pill reveal — gated on html.touch-pills (boot.js). */
 import type { ReflowPanelController } from "./pillReflow";
 
 const AUTO_CLOSE_MS = 2800;
@@ -37,41 +30,25 @@ export function pillTap(reflowPanel: ReflowPanelController): void {
     timer = 0;
   }
 
+  function setPillOpen(pill: HTMLElement, isOpen: boolean): void {
+    const toggle = (): void => {
+      pill.classList.toggle("is-open", isOpen);
+    };
+    reflowAround(pill.parentElement, toggle, isOpen ? openMs : closeMsFlip);
+  }
+
   function close(): void {
     clearTimer();
     if (!openPill) return;
     const pill = openPill;
-    const row = pill.parentElement;
     openPill = null;
-    reflowAround(
-      row,
-      () => {
-        pill.classList.remove("is-open");
-      },
-      closeMsFlip,
-    );
+    setPillOpen(pill, false);
   }
 
   function open(pill: HTMLElement): void {
-    if (openPill && openPill !== pill) {
-      const previous = openPill;
-      reflowAround(
-        previous.parentElement,
-        () => {
-          previous.classList.remove("is-open");
-        },
-        closeMsFlip,
-      );
-    }
+    close();
     openPill = pill;
-    reflowAround(
-      pill.parentElement,
-      () => {
-        pill.classList.add("is-open");
-      },
-      openMs,
-    );
-    clearTimer();
+    setPillOpen(pill, true);
     timer = window.setTimeout(close, AUTO_CLOSE_MS);
   }
 

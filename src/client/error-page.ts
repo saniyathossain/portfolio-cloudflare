@@ -1,10 +1,6 @@
 /**
  * Outage page enhancement (404 / 500 / 502 / 503 / offline): the request path, the live network service and the
- * self-healing retry countdown (exponential backoff with jitter). Bundled by scripts/build-client.ts into
- * src/generated/error-page.min.js and inlined into each page by ErrorTerminal.astro, so an outage page never needs a
- * second request. Optional by design: the static markup is already complete, and nothing here may throw.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
+ * self-healing retry countdown (exponential backoff with jitter).
  */
 import { prefersReducedMotion } from "../lib/browser/reducedMotion";
 

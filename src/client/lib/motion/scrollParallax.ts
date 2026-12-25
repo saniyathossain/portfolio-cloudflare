@@ -1,9 +1,6 @@
 /**
- * Scroll wiring for the hero + element parallax: hero in-view observer, rAF-throttled scroll listener, resize re-collect.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
+ * Scroll wiring for the hero + element parallax: hero in-view observer, rAF-throttled scroll listener, resize
+ * re-collect.
  */
 import { applyElementParallax, collectParallax } from "./elementParallax";
 import { applyParallax, heroVisibility, resetHeroFloat, writeHeroParallaxVars } from "./heroParallax";
@@ -16,9 +13,7 @@ function observeHeroVisibility(hero: HTMLElement): void {
     (entries) => {
       heroVisibility.inView = entries.some((entry) => entry.isIntersecting);
       if (heroVisibility.inView) return;
-      // Reset the float's internal target/current state too, not just the CSS vars — otherwise re-entering view
-      // resumes the lerp from a stale value and the aurora/watermark visibly jumps from wherever it was left instead
-      // of starting fresh at 0.
+      // Reset the spring state too, or the layers jump when the hero comes back into view.
       resetHeroFloat();
       writeHeroParallaxVars(0, 0, 0);
     },

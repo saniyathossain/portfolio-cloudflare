@@ -18,8 +18,7 @@ const DRIVER_FACTORIES: {
 
 /**
  * Resolves the active database connection (the Laravel `DB::connection()`): `DB_CONNECTION` (Worker var) picks a named
- * connection from src/content/database.json, otherwise `default`. `undefined` means "no database": repositories then
- * degrade to no-ops, so the site works before a database is bound.
+ * connection from src/content/database.json, otherwise `default`.
  */
 export class DatabaseManager {
   constructor(private readonly config: DatabaseConfig) {}

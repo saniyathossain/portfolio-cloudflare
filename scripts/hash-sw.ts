@@ -9,8 +9,7 @@ const SERVICE_WORKER_SOURCE = join(import.meta.dirname, "..", "src/client/sw.ts"
 const HASH_PLACEHOLDER = "__BUILD_HASH__";
 const CACHE_VERSION_PATTERN = /const CACHE_VERSION = "[^"]+";/;
 
-// Excludes only itself — the SW cache version must change whenever ANY other shipped asset
-// changes (that's its whole purpose), so nothing else is excluded here.
+// Excludes only itself: the cache version must change whenever any other asset does.
 const hash = computeHash(["sw.js"]);
 let serviceWorkerSource = readFileSync(SERVICE_WORKER_SOURCE, "utf8");
 if (serviceWorkerSource.includes(HASH_PLACEHOLDER)) {

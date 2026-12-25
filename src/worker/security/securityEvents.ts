@@ -1,3 +1,4 @@
+import { SecurityEventName } from "../../enums/SecurityEventName";
 import { SecuritySeverity } from "../../enums/SecuritySeverity";
 import type { Logger } from "../logging/Logger";
 import { securityServices } from "../bootstrap/container";
@@ -5,7 +6,7 @@ import { securityServices } from "../bootstrap/container";
 export { SecuritySeverity };
 
 export interface SecurityEvent {
-  readonly event: string;
+  readonly event: SecurityEventName;
   readonly severity: SecuritySeverity;
   readonly reason: string;
   /** Extra non-sensitive facts for this event (counts, limits, field names). */
@@ -13,11 +14,22 @@ export interface SecurityEvent {
 }
 
 /**
- * Writes one structured record: who (client profile: IP/ASN, browser, OS, device, hints, TLS fingerprint), what
- * (event), where (method + path), why (reason), when (logger clock). Critical and high severities go through
- * `logger.error` so they reach the durable channels.
+ * Writes one structured record: who (client profile: IP/ASN, browser, OS, device, hints, TLS fingerprint), what (event),
+ * where (method + path), why (reason), when (logger clock). Also adds the event's strikes, which may ban the client.
  */
 export function logSecurityEvent(logger: Logger, request: Request, securityEvent: SecurityEvent): void {
+  writeSecurityRecord(logger, request, securityEvent);
+  const banSeconds = securityServices.abuseShield.strike(request, securityEvent.event);
+  if (banSeconds === undefined) return;
+  writeSecurityRecord(logger, request, {
+    event: SecurityEventName.ClientBanned,
+    severity: SecuritySeverity.High,
+    reason: `repeated abuse, last event ${securityEvent.event}`,
+    detail: { banSeconds },
+  });
+}
+
+function writeSecurityRecord(logger: Logger, request: Request, securityEvent: SecurityEvent): void {
   const { clientProfiles } = securityServices;
   const requestInfo = clientProfiles.describeRequest(request);
   const client = clientProfiles.profile(request);

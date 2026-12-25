@@ -42,8 +42,8 @@ const HTTP_SERVER_ERROR = 500;
 const HTTP_CLIENT_ERROR = 400;
 
 /**
- * One structured 5W record per API call; severity follows the HTTP status. The raw message body is never logged
- * (it is stored in KV only) — logs keep name/email so a submission can be correlated with its stored record.
+ * One structured 5W record per API call; severity follows the HTTP status. The raw message body is never logged (it is
+ * stored in KV only) — logs keep name/email so a submission can be correlated with its stored record.
  */
 export function logApiAccess(logger: Logger, fields: ApiAccessFields): void {
   const entry = {

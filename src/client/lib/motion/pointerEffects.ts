@@ -1,21 +1,11 @@
-/**
- * Pointer-follow effects: magnetic CTAs, hero-card tilt and the `.spec` specular highlight.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Pointer-follow effects: magnetic CTAs, hero-card tilt and the `.spec` specular highlight. */
 import { motionEnvironment } from "./environment";
-import { makeSpring } from "./spring";
+import { makeSpring } from "../../../lib/browser/spring";
 
 export function magnetic(element: HTMLElement, strength = 0.14): void {
-  const spring = makeSpring(
-    element,
-    (node, currentX, currentY) => {
-      node.style.transform = `translate(${currentX.toFixed(2)}px,${currentY.toFixed(2)}px)`;
-    },
-    0.22,
-  );
+  const spring = makeSpring((currentX, currentY) => {
+    element.style.transform = `translate(${currentX.toFixed(2)}px,${currentY.toFixed(2)}px)`;
+  }, 0.22);
   element.addEventListener("pointermove", (event) => {
     const rect = element.getBoundingClientRect();
     const deltaX = event.clientX - (rect.left + rect.width / 2);
@@ -28,13 +18,9 @@ export function magnetic(element: HTMLElement, strength = 0.14): void {
 }
 
 export function tilt(element: HTMLElement, maxDegrees = 5): void {
-  const spring = makeSpring(
-    element,
-    (node, rotateY, rotateX) => {
-      node.style.transform = `rotateY(${rotateY.toFixed(2)}deg) rotateX(${rotateX.toFixed(2)}deg)`;
-    },
-    0.18,
-  );
+  const spring = makeSpring((rotateY, rotateX) => {
+    element.style.transform = `rotateY(${rotateY.toFixed(2)}deg) rotateX(${rotateX.toFixed(2)}deg)`;
+  }, 0.18);
   element.addEventListener("pointermove", (event) => {
     const rect = element.getBoundingClientRect();
     const fractionX = (event.clientX - rect.left) / rect.width - 0.5;

@@ -1,3 +1,4 @@
+import { AccordionAction } from "../../enums/AccordionAction";
 import {
   planRoleToggle,
   roleBodyId,
@@ -135,7 +136,7 @@ export function attachExperienceAccordion(root: HTMLElement, config: ExperienceA
     states.set(elements.roleId, step.next);
     // Reduced motion: same end state, no height animation. (The body must still be mounted on first open.)
     const animate = !window.matchMedia(config.reducedMotionQuery).matches && elements.inner !== null;
-    if (step.direction === "open") {
+    if (step.action === AccordionAction.Open) {
       open(elements, step.needsBodyMount, animate);
     } else close(elements, animate);
   };

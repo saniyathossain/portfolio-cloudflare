@@ -19,11 +19,7 @@ export function encodeBase64Utf8(text: string): string {
   return btoa(binary);
 }
 
-/**
- * Builds a minimal, spec-valid RFC 5322 message. Subject and body are base64 / encoded-word so any unicode a
- * visitor types survives, and every header value derived from visitor input is single-line and header-safe, so
- * nothing the visitor types can add a header (Bcc, extra To…). Reply-To is the visitor so a reply goes straight back.
- */
+/** Builds a minimal, spec-valid RFC 5322 message. */
 export function composeContactMail(
   mail: ContactMail,
   messageId: string = crypto.randomUUID(),

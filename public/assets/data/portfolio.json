@@ -1,17 +1,17 @@
 {
   "site": {
     "title": "Saniyat Hossain — Staff Software Engineer",
-    "description": "Staff Software Engineer in backend and solution architecture — PHP, Laravel, Node.js, MySQL, Redis, queues and microservices, from learning platforms to telco apps.",
+    "description": "Staff Software Engineer in backend and solution architecture: PHP, Laravel, Node.js, MySQL, Redis, queues and microservices, from learning platforms to telecom apps.",
     "url": "https://saniyat.com",
-    "themeColor": "#0a0a0a",
+    "themeColor": "#ffffff",
     "keywords": "Saniyat Hossain, Staff Software Engineer, backend, solution architecture, Laravel, PHP, Node.js, microservices, Dhaka, Bangladesh",
-    "aboutHeading": "Turning ambitious platforms into backends that carry telco-scale traffic without blinking — monoliths, microservices, and AI-assisted delivery, all shipped with quiet precision.",
+    "aboutHeading": "I design and build backends in PHP, Laravel and Node.js, from exam platforms to the MyGP telecom app.",
     "aboutKicker": "Staff Software Engineer · Backend & solution architecture · Dhaka",
-    "aboutLead": "Backend and solution architecture in PHP, Laravel and Node.js — MySQL tuning, Redis caching, queue-driven workloads and microservices, from learning platforms to telco apps.",
+    "aboutLead": "Most of my work is MySQL tuning, Redis caching, queue workers and moving features out of monoliths into microservices.",
     "aboutHighlights": [
-      "telco-scale",
-      "quiet precision",
-      "AI-assisted"
+      "PHP, Laravel and Node.js",
+      "exam platforms",
+      "MyGP"
     ],
     "experienceHighlights": [
       "PHP",
@@ -41,15 +41,15 @@
       "queues",
       "GZIP"
     ],
-    "footerTagline": "Staff Software Engineer crafting backends, products, and the systems that connect them.",
-    "ogDescription": "Backend engineering, shipped with quiet precision. PHP/Laravel and Node.js services with MySQL, Redis, queues and microservices.",
-    "twitterDescription": "Backend engineering, shipped with quiet precision.",
+    "footerTagline": "Staff Software Engineer in Dhaka. I work on backends, APIs and queues.",
+    "ogDescription": "Backend and solution architecture for high-traffic apps. PHP, Laravel and Node.js services with MySQL, Redis, queues and microservices.",
+    "twitterDescription": "Backend and solution architecture for high-traffic apps.",
     "ogImage": "/assets/img/saniyat-hossain.jpg",
     "turnstileSiteKey": "",
     "contactModal": {
       "titlebarLabel": "Get in touch",
       "closeAriaLabel": "Close",
-      "heading": "Tell us what you're building.",
+      "heading": "Tell me about your project.",
       "fields": {
         "name": {
           "label": "Name",
@@ -64,13 +64,13 @@
           "placeholder": "A few words about your project, timeline, and budget."
         }
       },
-      "footerNote": "We reply within one business day.",
-      "errorNote": "Couldn't send just now — please email me directly.",
+      "footerNote": "I reply within one business day.",
+      "errorNote": "Your message could not be sent. Please email me directly.",
       "submitLabel": "Send request",
       "submittingLabel": "Sending…",
       "success": {
         "heading": "Request received",
-        "message": "Thanks for reaching out — I'll get back to you within one business day.",
+        "message": "Thanks, I have your message. I'll reply within one business day.",
         "closeLabel": "Close"
       }
     },
@@ -83,9 +83,9 @@
       "underConstruction": {
         "contactForm": {
           "enabled": true,
-          "title": "This page is under construction",
-          "message": "Our contact form is getting a tune-up. In the meantime, kindly email us directly — we reply within one business day.",
-          "mailLabel": "Email us"
+          "title": "The contact form is not ready yet",
+          "message": "Please email me directly for now. I reply within one business day.",
+          "mailLabel": "Email me"
         }
       }
     },
@@ -96,11 +96,11 @@
     "footerCopyright": "© {year} {name}."
   },
   "sections": {
-    "services": "Backend, architecture, APIs, and AI-assisted delivery.",
-    "experience": "{roles} roles across {companies} companies — from first PHP sites to telco-scale platforms.",
-    "skills": "Languages, frameworks, data, platform, testing, and AI in the flow.",
-    "editorial": "Backend engineering notes — full archive on dev.to and Medium.",
-    "education": "Electronics & Telecommunication Engineering — Dhaka."
+    "services": "Backend development, architecture, APIs and AI-assisted delivery.",
+    "experience": "{roles} roles across {companies} companies, from PHP websites to the MyGP app's backend.",
+    "skills": "Languages, frameworks, data, infrastructure, testing and AI tools.",
+    "editorial": "Notes on backend work. The full archive is on dev.to and Medium.",
+    "education": "Electronics and Telecommunication Engineering, Dhaka."
   },
   "sectionHeadings": {
     "services": {
@@ -108,11 +108,11 @@
       "icon": "layers"
     },
     "experience": {
-      "heading": "Where I've shipped",
+      "heading": "Where I've worked",
       "icon": "experience"
     },
     "skills": {
-      "heading": "Tools & craft",
+      "heading": "Tools I use",
       "icon": "code"
     },
     "editorial": {
@@ -120,19 +120,19 @@
       "icon": "editorial"
     },
     "stats": {
-      "heading": "Proof in the work, not the words."
+      "heading": "The work so far"
     },
     "education": {
-      "heading": "Foundations",
+      "heading": "Education",
       "icon": "education"
     },
     "contact": {
-      "heading": "Have a project in mind? Let's get to work."
+      "heading": "Have a project in mind? Write to me."
     }
   },
   "editorialOutbound": {
     "eyebrow": "More writing",
-    "hint": "Selected notes here — explore the full archive on",
+    "hint": "These are a few posts. The full archive is on",
     "links": [
       {
         "label": "dev.to",
@@ -153,7 +153,7 @@
     "shortName": "Saniyat",
     "title": "Staff Software Engineer",
     "location": "Dhaka, Bangladesh",
-    "tagline": "Backend engineering, shipped with quiet precision.",
+    "tagline": "Backend and solution architecture for high-traffic apps.",
     "avatar": "/assets/img/saniyat-hossain.jpg",
     "phone": "+8801711092048",
     "email": "saniyat1000@gmail.com",
@@ -208,13 +208,13 @@
     },
     {
       "caption": "Focus",
-      "title": "Backend & solution architecture at scale",
+      "title": "Backend and solution architecture",
       "icon": "architecture",
       "tint": "primary"
     },
     {
       "caption": "Lately",
-      "title": "AI-assisted delivery with the AI-DLC workflow",
+      "title": "Planning and audits with the AI-DLC workflow",
       "icon": "brainCircuit",
       "tint": "blue"
     }
@@ -357,7 +357,7 @@
       "title": "Automate Redis Key Deletion by Pattern",
       "href": "https://saniyathossain.medium.com/automate-redis-key-by-pattern-deletion-631e809169ab",
       "date": "2023-12-11",
-      "readMin": null,
+      "readMin": 3,
       "excerpt": "",
       "tags": [],
       "active": true
@@ -368,7 +368,7 @@
       "title": "Implementing Basic Authentication Middleware in Laravel and Lumen",
       "href": "https://saniyathossain.medium.com/implementing-basic-authentication-middleware-in-laravel-and-lumen-dbc9125530d6",
       "date": "2023-10-08",
-      "readMin": null,
+      "readMin": 2,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -379,7 +379,7 @@
       "title": "Unleashing TypeScript’s Pipeline Library",
       "href": "https://saniyathossain.medium.com/unleashing-typescripts-pipeline-library-f3942594ff9d",
       "date": "2023-09-23",
-      "readMin": null,
+      "readMin": 3,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -390,7 +390,7 @@
       "title": "Enhancing Code Documentation with Mermaid.js: A Guide to Visualizing Code in Markdown",
       "href": "https://saniyathossain.medium.com/enhancing-code-documentation-with-mermaid-js-a-guide-to-visualizing-code-in-markdown-1502d3406bc9",
       "date": "2023-09-12",
-      "readMin": null,
+      "readMin": 3,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -401,7 +401,7 @@
       "title": "Simplify Tag Handling in Laravel Models: An In-Depth Guide",
       "href": "https://saniyathossain.medium.com/mastering-laravels-tag-management-an-in-depth-exploration-of-managing-tags-in-database-c2ca2763ba94",
       "date": "2023-08-21",
-      "readMin": null,
+      "readMin": 4,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -412,7 +412,7 @@
       "title": "Running PHP on Ubuntu Using Docker: A Hassle-free Approach",
       "href": "https://saniyathossain.medium.com/running-php-on-ubuntu-using-docker-a-hassle-free-approach-21f00c0dc782",
       "date": "2023-08-21",
-      "readMin": null,
+      "readMin": 2,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -423,7 +423,7 @@
       "title": "Simplifying Property Access in PHP: Dynamic Setter and Getter Methods",
       "href": "https://saniyathossain.medium.com/simplifying-property-access-in-php-dynamic-setter-and-getter-methods-590bdeb7f967",
       "date": "2023-08-21",
-      "readMin": null,
+      "readMin": 3,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -434,7 +434,7 @@
       "title": "Supercharging Laravel Authentication Performance: A Deep Dive into Advanced Caching",
       "href": "https://saniyathossain.medium.com/supercharging-laravel-authentication-turbocharging-performance-with-advanced-caching-46d29b32884",
       "date": "2023-08-04",
-      "readMin": null,
+      "readMin": 3,
       "excerpt": "",
       "tags": [],
       "active": true
@@ -445,7 +445,7 @@
       "title": "Mastering Data Transfer Objects (DTOs) in PHP: Simplifying Data Validation and Standardization",
       "href": "https://saniyathossain.medium.com/mastering-data-transfer-objects-dtos-in-php-simplifying-data-validation-and-standardization-21a3d94c2fdc",
       "date": "2023-08-04",
-      "readMin": null,
+      "readMin": 4,
       "excerpt": "",
       "tags": [],
       "active": true
@@ -456,7 +456,7 @@
       "title": "Database Query Monitoring in Laravel and Lumen",
       "href": "https://saniyathossain.medium.com/database-query-monitoring-in-laravel-and-lumen-fa2fc4ee43da",
       "date": "2023-08-04",
-      "readMin": null,
+      "readMin": 2,
       "excerpt": "",
       "tags": [],
       "active": false
@@ -465,22 +465,22 @@
   "services": [
     {
       "title": "Backend Development",
-      "desc": "Scalable PHP/Laravel and Node.js services built to last.",
+      "desc": "PHP, Laravel and Node.js services, queues and admin panels.",
       "icon": "server"
     },
     {
       "title": "Architecture & Microservices",
-      "desc": "Monolith-to-microservice migrations with clear design patterns.",
+      "desc": "Moving features out of monoliths into microservices, behind feature toggles.",
       "icon": "architecture"
     },
     {
       "title": "API Design & Integration",
-      "desc": "BFF, API Gateway, and async APIs for telco-scale products.",
+      "desc": "REST APIs, API gateways, SSO and third-party integrations.",
       "icon": "api"
     },
     {
       "title": "AI-Assisted Delivery",
-      "desc": "AI-DLC workflows with Claude, Cursor, and Copilot in the loop.",
+      "desc": "AI-DLC planning and audits, with Claude, Cursor and Copilot.",
       "icon": "ai"
     }
   ],
@@ -488,7 +488,7 @@
     {
       "value": 30,
       "suffix": "+",
-      "label": "Stacks in production",
+      "label": "Technologies used",
       "icon": "stacks"
     },
     {
@@ -500,13 +500,13 @@
     {
       "value": 12,
       "suffix": "+",
-      "label": "Projects delivered",
+      "label": "Projects worked on",
       "icon": "products"
     },
     {
       "value": 3,
       "suffix": "",
-      "label": "Roles, one studio",
+      "label": "Roles at Brain Station 23",
       "icon": "roles"
     }
   ],
@@ -570,7 +570,7 @@
       ]
     },
     {
-      "title": "AI in the flow",
+      "title": "AI tools",
       "icon": "sparkles",
       "items": [
         "Claude",
@@ -680,15 +680,15 @@
       "role": "Staff Software Engineer",
       "employmentType": "permanent",
       "period": "Jan 2025 — Present",
-      "summary": "Backend architecture across client platforms — Laravel Horizon queues, MySQL tuning and a central notification module for the Focus learning platform, after SB7, Ecom Intelligence and the Grameenphone MyGP back-end squad.",
+      "summary": "Backend architecture for client platforms: Laravel Horizon queues, MySQL tuning and a central notification module for the Focus learning platform. Earlier: SB7, Ecom Intelligence and the Grameenphone MyGP back-end squad.",
       "details": [
-        "Focus Learning Platform (May 2026 – Nov 2026, maintenance & support from Sep 2026) — led backend architecture and infrastructure for a high-traffic exam platform.",
+        "Focus Learning Platform (May 2026 – Nov 2026, maintenance & support from Sep 2026): led backend architecture and infrastructure for a high-traffic exam platform.",
         "Scaled exam traffic with isolated Laravel Horizon queues and autoscaling workers.",
         "Optimized MySQL indexes on a large results table and moved bulk PDF/Excel exports to resumable queues.",
         "Built a central notification module and introduced AI-DLC for planning and audits.",
-        "SB7 Affiliate Marketing Platform (Mar 2026 – May 2026) — built features, cleared legacy technical debt, integrated third-party platforms, reviewed code and paired with developers.",
-        "Ecom Intelligence (Feb 2026 – Mar 2026) — contributed to a multi-tenant SaaS e-commerce proof of concept for tenant subdomain routing and request handling.",
-        "Grameenphone MyGP Back-End Squad (Jan 2025 – Feb 2026) — solution design, feature delivery, backend development and code reviews for a telco-scale consumer app.",
+        "SB7 Affiliate Marketing Platform (Mar 2026 – May 2026): built features, cleared legacy technical debt, integrated third-party platforms, reviewed code and paired with developers.",
+        "Ecom Intelligence (Feb 2026 – Mar 2026): contributed to a multi-tenant SaaS e-commerce proof of concept for tenant subdomain routing and request handling.",
+        "Grameenphone MyGP Back-End Squad (Jan 2025 – Feb 2026): contributed to solution design, feature delivery, backend development and code reviews for a high-traffic telecom app.",
         "Built internal PHP packages for Redis optimization, failover, async multi-cURL requests and feature-toggled logging.",
         "Contributed to Laravel upgrades across microservices, managing dependency compatibility.",
         "Worked on authentication, offers, pack purchase, live score, API Gateway, SSO and the admin panel; took part in L10 meetings, quarterly Rocks and team management."
@@ -726,7 +726,7 @@
       "role": "Technical Lead",
       "employmentType": "permanent",
       "period": "Jan 2022 — Dec 2024",
-      "summary": "Grameenphone MyGP sprint delivery and optimization — a BFF/API Gateway proof of concept, Redis-cached global configuration, and the authentication move from MySQL to Cassandra.",
+      "summary": "Grameenphone MyGP sprint delivery and optimization: a BFF and API Gateway proof of concept, Redis-cached global configuration, and the authentication move from MySQL to Cassandra.",
       "details": [
         "Contributed to a Backend-for-Frontend and API Gateway proof of concept that combined backend calls into async responses and reduced latency.",
         "Reworked the global configuration API with Redis caching and a microservice fallback, cutting redundant service calls.",
@@ -761,7 +761,7 @@
       "role": "Senior Software Engineer",
       "employmentType": "permanent",
       "period": "Oct 2020 — Dec 2021",
-      "summary": "Grameenphone MyGP microservice refactoring — breaking a large monolithic back end into microservices, plus a Change Data Capture proof of concept for near real-time sync.",
+      "summary": "Grameenphone MyGP microservice refactoring: contributed to splitting a large monolithic back end into microservices, plus a Change Data Capture proof of concept for near real-time sync.",
       "details": [
         "Contributed to refactoring a large monolithic back end into microservices using design patterns and separation of concerns.",
         "Conducted a Change Data Capture proof of concept for near real-time data sync."
@@ -780,7 +780,7 @@
     {
       "id": "gp-ninja",
       "companySlug": "grameenphone-limited",
-      "role": "PHP Developer — Digital Ninja",
+      "role": "PHP Developer, Digital Ninja",
       "employmentType": "contract",
       "period": "Jan 2019 — Oct 2020",
       "summary": "Worked on a warehouse and logistics management system with configurable workflows and dynamic billing for multiple logistics companies.",
@@ -874,7 +874,7 @@
   "manifest": {
     "name": "Saniyat — Portfolio",
     "short_name": "Saniyat",
-    "description": "Staff Software Engineer — backend, microservices, and AI-assisted delivery."
+    "description": "Staff Software Engineer: backend, microservices and AI-assisted delivery."
   },
   "copy": {
     "about": {

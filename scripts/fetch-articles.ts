@@ -1,19 +1,13 @@
 #!/usr/bin/env node
 /**
- * Build-time article fetch — pulls the user's real posts from dev.to + Medium and merges them into
- * portfolio.json's "articles" array. Network happens ONLY here, at build time; the deployed site
- * reads the resulting static JSON with zero runtime requests (see doc 46, Track A).
- *
- * Idempotent merge: matches existing entries by `id`, preserves the user's hand-set `active` flag
- * and any hand-edited fields on re-run, and appends newly discovered posts with `active: false`
- * (opt-in curation — nothing shows up unannounced). Never fabricates content; on fetch failure the
- * existing JSON is left untouched and a warning is printed (a missing network must not break the
- * build).
+ * Build-time article fetch from dev.to and Medium into portfolio.json. Existing entries keep `active` and hand edits,
+ * new ones start inactive, and a failed fetch leaves the JSON untouched.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Article } from "../src/types/Portfolio.ts";
 import { logDone, logWarn } from "./lib/console.ts";
+import { estimateReadMinutes } from "./lib/read-time.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const JSON_PATH = join(ROOT, "public/assets/data/portfolio.json");
@@ -62,7 +56,9 @@ function toDevToArticle(entry: unknown): FetchedArticle {
     date: asText(record["published_at"]).slice(0, ISO_DATE_LENGTH),
     readMin: typeof readingMinutes === "number" && readingMinutes ? readingMinutes : null,
     excerpt: asText(record["description"]),
-    tags: Array.isArray(tagList) ? tagList.filter((tag): tag is string => typeof tag === "string").slice(0, MAX_TAGS) : [],
+    tags: Array.isArray(tagList)
+      ? tagList.filter((tag): tag is string => typeof tag === "string").slice(0, MAX_TAGS)
+      : [],
   };
 }
 
@@ -79,8 +75,7 @@ function pickRssField(block: string, tag: string): string {
   return block.match(fieldPattern)?.[1]?.trim() ?? "";
 }
 
-// Medium's RSS is XML — hand-rolled minimal parse (no DOM/XML parser dependency in this
-// no-build-step project). Only the fields we need: title, link, pubDate, description, categories.
+// Minimal RSS parse: only the fields we need, no XML dependency.
 function parseMediumRss(xml: string): FetchedArticle[] {
   const items: FetchedArticle[] = [];
   for (const itemMatch of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
@@ -105,7 +100,8 @@ function parseMediumRss(xml: string): FetchedArticle[] {
       title,
       href: link,
       date,
-      readMin: null,
+      // The feed has no read time, but it carries the whole article.
+      readMin: estimateReadMinutes(pickRssField(block, "content:encoded")),
       excerpt: description,
       tags: categories.slice(0, MAX_TAGS),
     });

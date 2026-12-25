@@ -8,10 +8,7 @@ export interface HeightAnimationOptions {
   readonly onDone: () => void;
 }
 
-/**
- * `_heightTimer` expando on the panel while a transition runs. The pill-row reflow code (`pillReflow.ts`) reads it to
- * avoid pinning or locking a panel that is mid-animation, so it is kept in sync here.
- */
+/** `_heightTimer` is set while a transition runs; pillReflow.ts reads it to leave that panel alone. */
 interface HeightTimedPanel extends HTMLElement {
   _heightTimer?: number;
 }
@@ -33,11 +30,7 @@ export function cancelHeightAnimation(panel: HTMLElement): void {
   delete (panel as HeightTimedPanel)._heightTimer;
 }
 
-/**
- * Open/close height-transition driver. `transitionend` plus a timeout fallback guarantees `onDone` always fires even if
- * the panel is hidden or the transition is interrupted; otherwise the panel's inline height/overflow/transition styles
- * would stay stuck.
- */
+/** Open/close height-transition driver. */
 export function animateHeight(panel: HTMLElement, options: HeightAnimationOptions): void {
   cancelHeightAnimation(panel);
 
@@ -61,8 +54,7 @@ export function animateHeight(panel: HTMLElement, options: HeightAnimationOption
   runningAnimations.set(panel, { timerId, onTransitionEnd });
   (panel as HeightTimedPanel)._heightTimer = timerId;
 
-  // translateZ(0), not just will-change (Safari treats will-change as a hint). Double rAF: promoting the layer and
-  // starting the transition in the same callback does not guarantee the layer was rasterised first.
+  // translateZ(0) and a double rAF: Safari treats will-change as a hint and may start before the layer exists.
   requestAnimationFrame(() => {
     if (layer) {
       layer.style.willChange = "transform";

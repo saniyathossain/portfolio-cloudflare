@@ -1,5 +1,7 @@
+import { makeSpring, type Spring } from "./spring";
 import { easeOutCubicOvershoot, pickLensIndex } from "../editorial";
 import type { UiConfig } from "../../types/UiConfig";
+import { bindTabHover, bindTabPress, createTabLens, type TabLens } from "./tabLens";
 
 /** Imperative DOM motion for the Editorial island: kept out of the component so it stays a thin view. */
 export type EditorialConfig = UiConfig["editorial"];
@@ -7,12 +9,11 @@ export type EditorialConfig = UiConfig["editorial"];
 export const PANEL_ID = "editorial-panel";
 const LIST_SELECTOR = ".editorial-list";
 const TAB_BUTTON_SELECTOR = ".editorial-tabs__btn";
+const TAB_LENS_SELECTOR = ".editorial-tabs__lens";
 const TAB_COUNT_SELECTOR = ".editorial-tabs__count";
 const TITLE_SELECTOR = ".editorial-row__title";
 const ROW_LINK_SELECTOR = ".editorial-row__link";
 const ACTIVE_CLASS = "is-active";
-const TRAVELING_CLASS = "is-traveling";
-const PRESSING_CLASS = "is-pressing";
 const PRESSED_CLASS = "is-pressed";
 const PERCENT_DECIMALS = 1;
 const TILT_DECIMALS = 2;
@@ -71,10 +72,7 @@ export function bindTabCountReveal(config: EditorialConfig, dock: HTMLElement, c
   };
 }
 
-/**
- * Word-split + blur crossfade of each row title, reusing blur-reveal's technique. blur-reveal only scans the
- * DOM once, so rows rendered later (and re-rendered on filter swaps) need a direct call.
- */
+/** Word-split and blur crossfade of each row title (blur-reveal's technique). */
 function cascadeTitle(element: HTMLElement): void {
   const blurReveal = window.blurReveal;
   if (!blurReveal || element.classList.contains("blur-reveal")) return;
@@ -94,43 +92,11 @@ export function cascadeTitles(root: HTMLElement | null): void {
   root?.querySelectorAll<HTMLElement>(TITLE_SELECTOR).forEach(cascadeTitle);
 }
 
-interface Spring {
-  set(nextX: number, nextY: number): void;
-}
-
-/** rAF-lerp settle; the loop stops itself once both axes are within the threshold of the target. */
-function makeSpring(
-  apply: (currentX: number, currentY: number) => void,
-  stiffness: number,
-  settleThreshold: number,
-): Spring {
-  let targetX = 0;
-  let targetY = 0;
-  let currentX = 0;
-  let currentY = 0;
-  let frame = 0;
-  const tick = (): void => {
-    currentX += (targetX - currentX) * stiffness;
-    currentY += (targetY - currentY) * stiffness;
-    apply(currentX, currentY);
-    const unsettled = Math.abs(targetX - currentX) > settleThreshold || Math.abs(targetY - currentY) > settleThreshold;
-    frame = unsettled ? requestAnimationFrame(tick) : 0;
-  };
-  return {
-    set(nextX, nextY) {
-      targetX = nextX;
-      targetY = nextY;
-      if (!frame) frame = requestAnimationFrame(tick);
-    },
-  };
-}
-
 let rowTiltBound = false;
 
 /**
- * Cursor tilt on article rows: one delegated pointermove listener writing CSS custom properties only (never
- * transform), fed through a per-element spring. Fine pointers only, never under reduced motion. Bound once per
- * page; the listeners are page-lifetime on purpose (the section never unmounts).
+ * Cursor tilt on article rows: one delegated pointermove listener writing CSS custom properties only (never transform),
+ * fed through a per-element spring. Fine pointers only, never under reduced motion.
  */
 export function bindRowTilt(config: EditorialConfig): void {
   const isTiltEnabled = window.matchMedia(config.finePointerQuery).matches && !prefersReducedMotion(config);
@@ -192,7 +158,7 @@ function readEase(config: EditorialConfig): string {
 
 function readReflowMs(config: EditorialConfig): number {
   const seconds = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-pill-panel-reflow"));
-  return Number.isFinite(seconds) ? Math.round(seconds * MILLISECONDS_PER_SECOND) : config.motionMs.lensTravel;
+  return Number.isFinite(seconds) ? Math.round(seconds * MILLISECONDS_PER_SECOND) : config.motionMs.reflow;
 }
 
 interface HeightAnimation {
@@ -289,82 +255,43 @@ function tabButtons(tabs: HTMLElement): HTMLElement[] {
   return Array.from(tabs.querySelectorAll<HTMLElement>(TAB_BUTTON_SELECTOR));
 }
 
-interface LensState {
-  lastX?: number;
-  lastY?: number;
-  travelTimer?: number;
-}
-const lensStates = new WeakMap<HTMLElement, LensState>();
+const lenses = new WeakMap<HTMLElement, TabLens>();
 
-function lensStateFor(tabs: HTMLElement): LensState {
-  const existing = lensStates.get(tabs);
-  if (existing) return existing;
-  const created: LensState = {};
-  lensStates.set(tabs, created);
+function lensOf(tabs: HTMLElement): TabLens | null {
+  const known = lenses.get(tabs);
+  if (known) return known;
+  const element = tabs.querySelector<HTMLElement>(TAB_LENS_SELECTOR);
+  if (!element) return null;
+  const created = createTabLens(element);
+  lenses.set(tabs, created);
   return created;
 }
 
-function markLensTravel(config: EditorialConfig, tabs: HTMLElement, left: number, top: number): void {
-  const state = lensStateFor(tabs);
-  const moved =
-    state.lastX !== undefined &&
-    (Math.abs(left - state.lastX) > config.lensTravelThresholdPx ||
-      Math.abs(top - (state.lastY ?? 0)) > config.lensTravelThresholdPx);
-  if (!prefersReducedMotion(config) && moved) {
-    tabs.classList.add(TRAVELING_CLASS);
-    window.clearTimeout(state.travelTimer);
-    state.travelTimer = window.setTimeout(() => {
-      tabs.classList.remove(TRAVELING_CLASS);
-    }, config.motionMs.lensTravel);
-  }
-  state.lastX = left;
-  state.lastY = top;
-}
-
-function positionLens(config: EditorialConfig, tabs: HTMLElement, button: HTMLElement): void {
-  // Read phase: every geometry/computed-style read lands before any style write, otherwise the write forces a
-  // synchronous layout flush to serve the next read. Layout-box coords (not getBoundingClientRect) so the
-  // active scale() does not skew the lens.
-  const tint = getComputedStyle(button).getPropertyValue("--tint").trim();
-  const left = button.offsetLeft;
-  const top = button.offsetTop;
-  const width = button.offsetWidth;
-  const height = button.offsetHeight;
-
-  // Write phase: no reads below this point.
-  if (tint) tabs.style.setProperty("--tab-tint", tint);
-  markLensTravel(config, tabs, left, top);
-  tabs.style.setProperty("--tab-x", `${left}px`);
-  tabs.style.setProperty("--tab-y", `${top}px`);
-  tabs.style.setProperty("--tab-w", `${width}px`);
-  tabs.style.setProperty("--tab-h", `${height}px`);
-  tabs.style.setProperty("--tab-o", "1");
-}
-
 /** Moves the glass lens under the hovered/focused tab, else the active one. No-op while the tabs are hidden. */
-export function syncTabLens(
-  config: EditorialConfig,
-  tabs: HTMLElement,
-  isSearchMode: boolean,
-  hoverIndex?: number,
-): void {
+export function syncTabLens(tabs: HTMLElement, isSearchMode: boolean, hoverIndex?: number): void {
   if (isSearchMode || getComputedStyle(tabs).visibility === "hidden") return;
+  const lens = lensOf(tabs);
   const buttons = tabButtons(tabs);
-  if (!buttons.length) return;
+  if (!lens || buttons.length === 0) return;
   const activeIndex = buttons.findIndex((button) => button.classList.contains(ACTIVE_CLASS));
   const button = buttons[pickLensIndex(activeIndex, hoverIndex)];
   if (!button?.offsetWidth) {
-    tabs.style.setProperty("--tab-o", "0");
+    lens.hide();
     return;
   }
-  positionLens(config, tabs, button);
+  lens.moveTo({
+    left: button.offsetLeft,
+    top: button.offsetTop,
+    width: button.offsetWidth,
+    height: button.offsetHeight,
+  });
 }
 
-function bindLensPress(tabs: HTMLElement): () => void {
+/** Lights the pressed tab from the exact point that was touched. */
+function bindPressLight(tabs: HTMLElement): () => void {
   const press = (event: PointerEvent): void => {
     const button = closestElement(event.target, TAB_BUTTON_SELECTOR);
     if (!button) return;
-    tabs.classList.add(PRESSING_CLASS);
     const rect = button.getBoundingClientRect();
     const percentX = ((event.clientX - rect.left) / rect.width) * 100;
     const percentY = ((event.clientY - rect.top) / rect.height) * 100;
@@ -372,9 +299,8 @@ function bindLensPress(tabs: HTMLElement): () => void {
     button.style.setProperty("--ty", `${percentY.toFixed(PERCENT_DECIMALS)}%`);
     button.classList.add(PRESSED_CLASS);
   };
-  const release = (event: Event): void => {
-    closestElement(event.target, TAB_BUTTON_SELECTOR)?.classList.remove(PRESSED_CLASS);
-    tabs.classList.remove(PRESSING_CLASS);
+  const release = (): void => {
+    for (const button of tabButtons(tabs)) button.classList.remove(PRESSED_CLASS);
   };
   const releaseTypes = ["pointerup", "pointerleave", "pointercancel"];
   tabs.addEventListener("pointerdown", press, { passive: true });
@@ -385,35 +311,7 @@ function bindLensPress(tabs: HTMLElement): () => void {
   };
 }
 
-function bindLensHover(tabs: HTMLElement, onHover: (index: number) => void): () => void {
-  const hoverButton = (event: Event): void => {
-    const button = closestElement(event.target, TAB_BUTTON_SELECTOR);
-    if (!button || !tabs.contains(button)) return;
-    onHover(tabButtons(tabs).indexOf(button));
-  };
-  const leave = (): void => {
-    onHover(-1);
-  };
-  const focusOut = (event: FocusEvent): void => {
-    if (event.relatedTarget instanceof Node && tabs.contains(event.relatedTarget)) return;
-    onHover(-1);
-  };
-  tabs.addEventListener("pointerenter", hoverButton, true);
-  tabs.addEventListener("focusin", hoverButton);
-  tabs.addEventListener("pointerleave", leave);
-  tabs.addEventListener("focusout", focusOut);
-  return () => {
-    tabs.removeEventListener("pointerenter", hoverButton, true);
-    tabs.removeEventListener("focusin", hoverButton);
-    tabs.removeEventListener("pointerleave", leave);
-    tabs.removeEventListener("focusout", focusOut);
-  };
-}
-
-/**
- * Wires the tab list's lens: press ripple, hover/focus follow, and a rAF-coalesced re-sync on resize.
- * `resync` is called (already coalesced) with the current hover index; returns a disposer.
- */
+/** Wires the tab list's lens: press ripple, hover/focus follow, and a rAF-coalesced re-sync on resize. */
 export function bindTabLens(tabs: HTMLElement, resync: (hoverIndex: number) => void): () => void {
   let hoverIndex = -1;
   let frame = 0;
@@ -423,8 +321,9 @@ export function bindTabLens(tabs: HTMLElement, resync: (hoverIndex: number) => v
       resync(hoverIndex);
     });
   };
-  const unbindPress = bindLensPress(tabs);
-  const unbindHover = bindLensHover(tabs, (index) => {
+  const unbindLight = bindPressLight(tabs);
+  const unbindPress = bindTabPress(tabs, TAB_BUTTON_SELECTOR);
+  const unbindHover = bindTabHover(tabs, TAB_BUTTON_SELECTOR, (index) => {
     hoverIndex = index;
     render();
   });
@@ -433,6 +332,7 @@ export function bindTabLens(tabs: HTMLElement, resync: (hoverIndex: number) => v
   window.addEventListener("resize", render, { passive: true });
   return () => {
     cancelAnimationFrame(frame);
+    unbindLight();
     unbindPress();
     unbindHover();
     resizeObserver?.disconnect();

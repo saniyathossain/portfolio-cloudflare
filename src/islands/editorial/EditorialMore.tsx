@@ -1,4 +1,4 @@
-import { IconSlot } from "./IconSlot";
+import { IconSlot } from "../shared/IconSlot";
 import type { EditorialCopy, EditorialOutbound, IconResolver } from "./types";
 
 interface EditorialMoreProps {

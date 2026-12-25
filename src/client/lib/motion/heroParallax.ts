@@ -1,10 +1,6 @@
 /**
- * Hero depth effects: pointer-driven spatial parallax on the hero image plane, and the scroll-driven float on the
- * aurora / watermark / liquid layers.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
+ * Hero depth effects: pointer-driven spatial parallax on the hero image plane, and the scroll-driven float on the aurora
+ * / watermark / liquid layers.
  */
 import { motionEnvironment } from "./environment";
 
@@ -15,12 +11,7 @@ const SPATIAL_RANGE_Y = 7;
 /** Shared with scrollParallax(): written by its IntersectionObserver, read by applyParallax(). */
 export const heroVisibility = { inView: true };
 
-/**
- * iOS-style spatial parallax for the hero image: the image plane drifts opposite the pointer, independent of (but
- * composed with, in CSS) the scroll-linked --hero-liquid-y on the same element. Hand-rolled spring (not Motion One's
- * animate()) because animate() writes a competing inline style.transform that would silently clobber the scroll
- * transform's CSS custom-property value — this settle loop only ever touches --hero-spatial-x/y.
- */
+/** The hero image drifts opposite the pointer; CSS composes it with the scroll offset. */
 export function heroSpatial(): void {
   if (!canEnhance) return;
   const hero = document.getElementById("home");
@@ -37,7 +28,8 @@ export function heroSpatial(): void {
     currentY += (targetY - currentY) * 0.12;
     layer.style.setProperty("--hero-spatial-x", `${currentX.toFixed(2)}px`);
     layer.style.setProperty("--hero-spatial-y", `${currentY.toFixed(2)}px`);
-    frame = Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05 ? requestAnimationFrame(settle) : 0;
+    frame =
+      Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05 ? requestAnimationFrame(settle) : 0;
   };
 
   function kick(): void {
@@ -61,13 +53,7 @@ export function heroSpatial(): void {
   });
 }
 
-/**
- * Desktop-only (canEnhance) spring float on the hero parallax layers — same kick()/settle() persistent-rAF-loop shape
- * as heroSpatial() above, NOT a step-once-per-scroll-event lerp. A previous version stepped the lerp only inside the
- * scroll-triggered rAF, which meant the float PERMANENTLY stopped converging the instant the user stopped scrolling
- * (scrolling 300px, target 30px, would freeze at 9px forever). The float therefore has its own self-continuing loop
- * that keeps stepping every frame — independent of new scroll events — until it actually settles.
- */
+/** Spring float on the hero layers; the loop runs until it settles, not one step per scroll event. */
 const heroFloat = {
   targetAuroraY: 0,
   targetWatermarkY: 0,

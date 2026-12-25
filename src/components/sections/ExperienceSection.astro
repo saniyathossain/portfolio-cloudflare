@@ -3,7 +3,6 @@ import { iconService, portfolio, portfolioService, uiConfig } from "../../bootst
 import Icon from "../ui/Icon.astro";
 import RawHtmlScript from "../ui/RawHtmlScript.astro";
 import SectionHeading from "../ui/SectionHeading.astro";
-import ExperienceAccordionIsland from "./ExperienceAccordionIsland.astro";
 import ExperienceRoleDetails from "./ExperienceRoleDetails.astro";
 
 const { experienceGroups, copy } = portfolio;
@@ -62,11 +61,7 @@ function roleCountLabel(roleCount: number): string {
           <ul class="exp-group__roles">
             {group.roles.map((role, roleIndex) => (
               <li class="exp-item" data-ci={roleAccents[(groupIndex + roleIndex) % roleAccents.length]}>
-                <button
-                  type="button"
-                  class="exp-row"
-                  aria-expanded="false"
-                >
+                <button type="button" class="exp-row" aria-expanded="false" aria-controls={`exp-panel-${role.id}`}>
                   <span class="exp-row__gutter" aria-hidden="true" />
                   <span class="exp-row__icon" aria-hidden="true">
                     <Icon name="experience" svgClass="ui-icon ui-icon--md" />
@@ -107,13 +102,9 @@ function roleCountLabel(roleCount: number): string {
                   </span>
                 </button>
 
-                <div
-                  class="exp-details"
-                  id={`exp-panel-${role.id}`}
-                  inert
-                >
+                <div class="exp-details" id={`exp-panel-${role.id}`} inert>
                   <div class="exp-details__inner">
-                    {/* Inert template: ExperienceAccordion mounts it into a <div> ahead of this script on first expand. */}
+                    {/* Inert template: experienceAccordion.ts mounts it into a <div> ahead of this script on first expand. */}
                     <RawHtmlScript id={bodyId(role.id)}>
                       <ExperienceRoleDetails role={role} />
                     </RawHtmlScript>
@@ -126,5 +117,4 @@ function roleCountLabel(roleCount: number): string {
       ))}
     </ul>
   </div>
-  <ExperienceAccordionIsland sectionId="experience" />
 </section>

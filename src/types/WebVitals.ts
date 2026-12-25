@@ -6,7 +6,9 @@ export type VitalsConfig = z.infer<typeof vitalsSchema>;
 /** The metrics collected per page view. Times are milliseconds; CLS is unitless. */
 export const VITAL_METRICS = ["lcp", "cls", "inp", "fcp", "ttfb", "tbt"] as const;
 export type VitalMetric = (typeof VITAL_METRICS)[number];
-export type VitalRating = "good" | "needs-improvement" | "poor";
+/** The metrics that name the element behind the number. */
+export type AttributedMetric = Extract<VitalMetric, "lcp" | "cls" | "inp">;
+export type VitalAttribution = Partial<Record<AttributedMetric, MetricAttribution>>;
 
 export interface MetricAttribution {
   /** Page section the measurement is attributed to (header, home, experience, …). */
@@ -20,7 +22,7 @@ export interface VitalsPayload {
   readonly page: string;
   readonly navigationType: string;
   readonly metrics: Readonly<Partial<Record<VitalMetric, number>>>;
-  readonly attribution: Readonly<Partial<Record<"lcp" | "cls" | "inp", MetricAttribution>>>;
+  readonly attribution: Readonly<VitalAttribution>;
   /** Per section: how long it was at least half visible, and how much layout shift it caused. */
   readonly sections: Readonly<Record<string, { readonly visibleMs: number; readonly cls: number }>>;
   readonly device: BrowserDevice;

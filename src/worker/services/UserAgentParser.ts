@@ -44,9 +44,7 @@ function firstMatch(userAgent: string, table: readonly CompiledVersioned[]): Nam
 
 /**
  * Turns a raw User-Agent into browser / engine / OS / device / bot facts using the data-driven tables in
- * `src/content/clientSignatures.json`. Pure and allocation-light: the tables compile once per isolate.
- * Limits worth knowing: iOS and macOS freeze their reported versions, and Android/Chrome reduce the model to "K"
- * — `ClientProfileService` fills those gaps from Client Hints when the browser sends them.
+ * `src/content/clientSignatures.json`.
  */
 export class UserAgentParser {
   private readonly browsers: CompiledVersioned[];

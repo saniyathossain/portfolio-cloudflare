@@ -14,8 +14,10 @@ binding = "ASSETS"
 # Without this the Static-Assets router serves public/ directly and src/index.ts never runs for
 # HTML/asset requests — silently dropping the CSP/COOP/CORP headers, the Early-Hints Link header,
 # and normalized Cache-Control (see docs/aidlc/43-pagespeed-cloudflare-edge.md). Forces the Worker
-# to run for every request so those always apply.
-run_worker_first = true
+# to run for pages, the API and data. The "!" folders hold versioned files only: Cloudflare serves them itself with the
+# headers in public/_headers. Those requests are free and unlimited, so a flood on them cannot use up the daily Worker
+# quota (100,000 on the free plan) and they keep working if it runs out (docs/aidlc/77).
+run_worker_first = ["/*", "!/_astro/*", "!/assets/css/*", "!/assets/fonts/*", "!/assets/img/*", "!/assets/js/*"]
 # Unknown URLs get the Astro-generated 404 page (dist/404.html, the shell-console error page) with a 404 status.
 not_found_handling = "404-page"
 
@@ -35,6 +37,15 @@ CONTACT_TO = "saniyat1000@gmail.com"
 # ── Tunables (optional Worker vars; docs/aidlc/66 lists every name, range and default) ──────────────
 # Each overrides the matching value in src/content/security.json. Leave commented to use the JSON defaults.
 # Invalid values (not a whole number, or out of range) are ignored and logged once as `invalid_env_config`.
+# RATE_LIMIT_SITE_LIMIT = "300"            # pages and data, per client and window
+# RATE_LIMIT_SITE_WINDOW_SECONDS = "60"
+# RATE_LIMIT_API_LIMIT = "60"              # all of /api/*, on top of the per-endpoint rules
+# RATE_LIMIT_API_WINDOW_SECONDS = "60"
+# ABUSE_PROTECTION = "on"                  # temporary bans for clients that keep misbehaving
+# ABUSE_STRIKE_LIMIT = "10"
+# ABUSE_STRIKE_WINDOW_SECONDS = "300"
+# ABUSE_BAN_SECONDS = "900"                # doubles with every further ban
+# ABUSE_MAX_BAN_SECONDS = "86400"
 # RATE_LIMIT_CONTACT_LIMIT = "3"
 # RATE_LIMIT_CONTACT_WINDOW_SECONDS = "600"
 # RATE_LIMIT_ADMIN_FAILURE_LIMIT = "5"
@@ -66,6 +77,7 @@ MAINTENANCE_MODE = "off"
 # ── Logging (src/content/logging.json) ────────────────────────────────────────────────────────────
 # LOG_CHANNEL picks a channel (stack | stdout | stderr | kv | database | silent); unset = the JSON default.
 # LOG_LEVEL (debug|info|warn|error) raises the floor for every channel. Both optional.
+# LOG_FORMAT (json|pretty): keep json in production, Workers Logs indexes its fields.
 # LOG_CHANNEL = "stderr"
 # LOG_LEVEL = "warn"
 # SKILLS_SCROLL_DESIGN = "off"   # Tools & craft scroll layout — optional; local default in portfolio.json → site.features.flags
@@ -114,8 +126,8 @@ MAINTENANCE_MODE = "off"
 # The GET endpoint returns 401 until this is set. Not linked from the UI.
 
 # ── Security (docs/aidlc/57) ──────────────────────────────────────────────────────────────────────
-# Optional atomic rate limiter. The Worker uses it automatically when bound as RATE_LIMITER and otherwise falls
-# back to KV counters, then to per-isolate memory. Thresholds for the fallbacks: src/content/security.json.
+# Optional atomic rate limiter. Bound as RATE_LIMITER it is asked in addition to the counters, for the rules marked
+# "store": "shared" in src/content/security.json (contact form, admin login). Those rules still apply on their own.
 # [[ratelimits]]
 # name = "RATE_LIMITER"
 # namespace_id = "1001"

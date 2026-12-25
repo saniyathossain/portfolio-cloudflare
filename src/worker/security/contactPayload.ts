@@ -1,3 +1,4 @@
+import { ApiErrorCode } from "../../enums/ApiErrorCode";
 import { collapseLineBreaks, stripControlCharacters } from "../support/controlCharacters";
 import type { SecurityConfig } from "../../types/SecurityConfig";
 
@@ -12,7 +13,8 @@ export interface ContactSubmission {
   readonly honeypot: string;
 }
 
-export type PayloadError = "bad_payload" | "missing_fields" | "too_long" | "bad_email";
+export type PayloadError =
+  ApiErrorCode.BadPayload | ApiErrorCode.MissingFields | ApiErrorCode.TooLong | ApiErrorCode.BadEmail;
 
 export type PayloadResult =
   | { readonly valid: true; readonly submission: ContactSubmission }
@@ -42,12 +44,21 @@ function exceedsLimits(submission: ContactSubmission, config: SecurityConfig): b
   );
 }
 
+function findProblem(submission: ContactSubmission, config: SecurityConfig) {
+  if (!submission.name || !submission.email || !submission.project) return ApiErrorCode.MissingFields;
+  if (exceedsLimits(submission, config)) return ApiErrorCode.TooLong;
+  if (!EMAIL_PATTERN.test(submission.email)) return ApiErrorCode.BadEmail;
+  return undefined;
+}
+
 /**
  * Validates an untrusted JSON body into a submission. Non-string values are treated as empty rather than coerced
  * (`String({})` would smuggle "[object Object]" through), and control characters are stripped before length checks.
  */
 export function parseContactPayload(body: unknown, config: SecurityConfig): PayloadResult {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { valid: false, error: "bad_payload" };
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { valid: false, error: ApiErrorCode.BadPayload };
+  }
   const source = body as Record<string, unknown>;
   const submission: ContactSubmission = {
     name: toSingleLine(readText(source, "name")),
@@ -56,9 +67,6 @@ export function parseContactPayload(body: unknown, config: SecurityConfig): Payl
     token: readText(source, "token") || readText(source, "cf-turnstile-response"),
     honeypot: readText(source, config.honeypotField).trim(),
   };
-  if (!submission.name || !submission.email || !submission.project)
-    {return { valid: false, error: "missing_fields", submission };}
-  if (exceedsLimits(submission, config)) return { valid: false, error: "too_long", submission };
-  if (!EMAIL_PATTERN.test(submission.email)) return { valid: false, error: "bad_email", submission };
-  return { valid: true, submission };
+  const error = findProblem(submission, config);
+  return error ? { valid: false, error, submission } : { valid: true, submission };
 }

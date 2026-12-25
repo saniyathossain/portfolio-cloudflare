@@ -1,8 +1,6 @@
 /**
  * Generates public/assets/css/brands.css (every brand pill tint as a `.bc-<hex>{--brand:#hex}` class) and
  * brands.critical.css (the hero partner colours only, appended to the inlined critical CSS by minify-css.ts).
- * The class names come from the same BrandResolver the pages use, bundled here with esbuild so the TypeScript
- * sources run unchanged. Replaces the per-element `style="--brand:…"` attributes.
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

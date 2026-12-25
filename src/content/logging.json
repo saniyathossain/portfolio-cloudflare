@@ -1,6 +1,7 @@
 {
   "$comment": "Log channels, modelled on Laravel's config/logging.php. `default` can be overridden per environment with the LOG_CHANNEL Worker var (e.g. LOG_CHANNEL=stderr). Records are single-line JSON with the 5W fields (docs/aidlc/54 §6).",
   "default": "stack",
+  "format": "json",
   "includeStackTrace": true,
   "redactedKeys": ["token", "secret", "authorization", "cookie", "password", "project", "cf-turnstile-response"],
   "maxContextStringLength": 300,

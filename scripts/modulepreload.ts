@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 /**
  * Post-build step: adds `<link rel="modulepreload">` for every module the page's islands need (docs/aidlc/72).
- *
- * Astro only discovers an island's chunks when its hydration directive fires (`client:idle` waits for an idle main thread,
- * ~0.5 s locally and ~3 s under PageSpeed's throttling) and then walks the import graph one hop at a time, which
- * PageSpeed reports as a long "network dependency tree". The chunks are tiny, so fetching them at parse time costs nothing
- * on the main thread and turns the chain into one parallel round trip. Hydration timing is unchanged. `fetchpriority=low`
- * keeps them from competing with the stylesheet, fonts and hero image.
- *
- *   node scripts/modulepreload.ts            # rewrites dist/index.html
+ * node scripts/modulepreload.ts            # rewrites dist/index.html
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,18 +20,13 @@ function attributeValue(tag: string, name: string): string | undefined {
 }
 
 function entryModules(html: string): string[] {
-  const entries = new Set<string>();
-  for (const [tag] of html.matchAll(/<astro-island\b[^>]*>/g)) {
-    if (!EAGER_DIRECTIVES.has(attributeValue(tag, "client") ?? "")) continue;
-    for (const name of ["component-url", "renderer-url"]) {
-      const url = attributeValue(tag, name);
-      if (url?.startsWith(ASTRO_PREFIX)) entries.add(url);
-    }
-  }
-  for (const [, url] of html.matchAll(/<script\b[^>]*type="module"[^>]*\ssrc="([^"]+)"/g)) {
-    if (url?.startsWith(ASTRO_PREFIX)) entries.add(url);
-  }
-  return [...entries];
+  const islandUrls = [...html.matchAll(/<astro-island\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => EAGER_DIRECTIVES.has(attributeValue(tag, "client") ?? ""))
+    .flatMap((tag) => [attributeValue(tag, "component-url"), attributeValue(tag, "renderer-url")]);
+  const moduleUrls = [...html.matchAll(/<script\b[^>]*type="module"[^>]*\ssrc="([^"]+)"/g)].map(([, url]) => url);
+  const isBuiltChunk = (url: string | undefined): url is string => url?.startsWith(ASTRO_PREFIX) ?? false;
+  return [...new Set([...islandUrls, ...moduleUrls].filter(isBuiltChunk))];
 }
 
 /** Static (not dynamic `import()`) relative imports of one built chunk. */

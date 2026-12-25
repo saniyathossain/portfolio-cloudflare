@@ -3,7 +3,7 @@
 Personal portfolio for **Mohammad Saniyat Hossain** (Staff Software Engineer). Static site built on the
 **Lumora** template, styled as a **macOS Tahoe "Liquid Glass"** design, served by a **Cloudflare Worker**.
 Stack: **Astro** static HTML + **Preact islands** + strict-TypeScript browser effects (`src/client`), **Tailwind (precompiled)** + a hand-written design system,
-system **SF Pro** fonts. No runtime build step.
+self-hosted **Allo** fonts (SIL OFL, doc 74). No runtime build step.
 
 ## Layout
 - `public/` — the deployed site. Entry `public/index.html`; browser JS is **TypeScript in `src/client/*.ts`** (entries) + `src/client/lib/**`,
@@ -13,8 +13,8 @@ system **SF Pro** fonts. No runtime build step.
   `src/worker/controllers/`, security modules in `src/worker/security/`, composition root `src/worker/bootstrap/`, policy values in
   `src/content/security.json` (docs 57–58).
 - `scripts/` — TypeScript Node tooling run with `node scripts/<name>.ts` (build: `sync-head`, `build-client`, `optimize-images`, `hash-sw`…; checks: `behavior-check`, `dom-diff`, `fouc-check`…; doc 61).
-- `docs/aidlc/` — **design history & rationale** (00–53; index in `00-overview.md`). Read these before large design changes; add
-  each new piece of work as the next numbered doc (`NN-kebab-title.md`, next = **74**).
+- `docs/aidlc/` — **design history & rationale** (00–77; index in `00-overview.md`). Read these before large design changes; add
+  each new piece of work as the next numbered doc (`NN-kebab-title.md`, next = **78**).
 
 ## Conventions (important)
 - **Single content source:** `public/assets/data/portfolio.json` → `data.js`. Never fabricate CV content; it
@@ -35,10 +35,12 @@ system **SF Pro** fonts. No runtime build step.
   says so in that turn; stage files by name.
 - **Data in JSON, logic in code (doc 54 §1a):** content, labels, vocabularies, brand/colour tables, thresholds, fallback
   values live in `portfolio.json` / `src/content/*.json` (Zod-validated), never as literals in `src/`.
-- **Error / outage pages:** all failures (404, 500, 502, 503 maintenance, offline) render the site-themed outage page (glass panel, orb + circular retry timer, frosted status well with a services list, Geist / Geist Mono; docs 58, 64, 66) from
+- **Error / outage pages:** all failures (404, 500, 502, 503 maintenance, offline) render the site-themed outage page (glass panel, orb + circular retry timer, frosted status well with a services list, Allo / Geist Mono; docs 58, 64, 66) from
   `src/content/errors.json` via `src/components/ErrorTerminal.astro`; add a failure mode (or a service row such as cache / data source) by adding a JSON entry.
 - **Security (doc 57):** every Worker rejection goes through `logSecurityEvent` (severity low→critical, forensic IP/ASN/UA/ray
   context); admin read is `Authorization: Bearer` only; new endpoints must add origin check, body cap and a rate limit.
+  Flood limits, strikes and bans: `security.json` `rateLimits` / `abuseProtection` (doc 77). Static folders skip the Worker; their
+  headers are in `public/_headers` and must match `headers.ts` (tested).
   Client/device details come from `worker/services/ClientProfileService` (tables in `src/content/clientSignatures.json`, DTOs in
   `types/ClientProfile.ts`, doc 58). Islands use **Preact** (`preact/hooks`), not React.
 - **Logging:** Worker logs go through `src/worker/logging` (channels in `src/content/logging.json`, `LOG_CHANNEL`
@@ -58,7 +60,7 @@ system **SF Pro** fonts. No runtime build step.
 ## Skills (design / frontend)
 
 - **Project skill (read first for this repo):** `.cursor/skills/portfolio/SKILL.md`
-- **Installed skills:** pinned in `skills-lock.json` (58 entries) — **only the lock is committed**; skill folders in
+- **Installed skills:** pinned in `skills-lock.json` (98 entries) — **only the lock is committed**; skill folders in
   `.agents/skills/` (+ symlinks in `.claude/skills/`) are gitignored. Restore after clone with
   `npx skills experimental_install`, update with `npx skills update -p -y`, then commit the lock.
   Design taste: `design-taste-frontend`, `high-end-visual-design`, `emil-design-eng`, etc. `impeccable` is vendored

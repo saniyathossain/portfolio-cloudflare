@@ -11,10 +11,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Escape first, then wrap matches, so the output is safe to inject as HTML whatever the source text holds.
- * Longest term first so "Node.js" is matched whole before a shorter prefix could claim part of it.
- */
+/** Escape first, then wrap whole-word matches, so the output is safe to inject as HTML whatever the source text holds. */
 export function highlightTerms(text: string, terms: readonly string[]): string {
   const escapedText = escapeHtml(text);
   if (terms.length === 0) return escapedText;
@@ -22,7 +19,10 @@ export function highlightTerms(text: string, terms: readonly string[]): string {
     .sort((first, second) => second.length - first.length)
     .map(escapeRegExp)
     .join("|");
-  return escapedText.replace(new RegExp(`(${alternatives})`, "gi"), '<strong class="exp-highlight">$1</strong>');
+  return escapedText.replace(
+    new RegExp(`(?<!\\w)(${alternatives})(?!\\w)`, "gi"),
+    '<strong class="exp-highlight">$1</strong>',
+  );
 }
 
 /** Replace `{placeholder}` tokens; unknown tokens are left untouched. */

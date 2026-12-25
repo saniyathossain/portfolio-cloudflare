@@ -1,4 +1,4 @@
-import type { MetricAttribution, VitalMetric } from "../../../types/WebVitals";
+import type { MetricAttribution, VitalAttribution, VitalMetric } from "../../../types/WebVitals";
 import { describeElement, observedSections, sectionOf } from "./sections";
 
 /** Browser entry types TypeScript's DOM lib does not ship yet. */
@@ -32,7 +32,7 @@ const HALF_VISIBLE = 0.5;
 
 export interface CollectedVitals {
   readonly metrics: Partial<Record<VitalMetric, number>>;
-  readonly attribution: Partial<Record<"lcp" | "cls" | "inp", MetricAttribution>>;
+  readonly attribution: VitalAttribution;
   readonly sections: Record<string, { visibleMs: number; cls: number }>;
 }
 
@@ -42,11 +42,7 @@ interface Interaction {
   element: string;
 }
 
-/**
- * Collects Core Web Vitals (LCP, CLS, INP, FCP, TTFB) plus total blocking time and per-section data (time half-visible,
- * layout shift caused) with plain PerformanceObservers — the same definitions PageSpeed Insights field data uses, in a few
- * hundred bytes instead of a library. `snapshot()` can be called at any time.
- */
+/** Collects LCP, CLS, INP, FCP, TTFB, blocking time and per-section data with plain PerformanceObservers. */
 export class VitalsCollector {
   private lcp: { value: number; attribution: MetricAttribution } | undefined;
   private fcp: number | undefined;
@@ -62,11 +58,12 @@ export class VitalsCollector {
   start(): void {
     this.observe("largest-contentful-paint", (entries) => {
       const last = entries[entries.length - 1] as LargestContentfulPaintEntry | undefined;
-      if (last)
-        {this.lcp = {
+      if (last) {
+        this.lcp = {
           value: last.startTime,
           attribution: { section: sectionOf(last.element), element: describeElement(last.element) },
-        };}
+        };
+      }
     });
     this.observe("paint", (entries) => {
       for (const entry of entries) if (entry.name === "first-contentful-paint") this.fcp = entry.startTime;
@@ -76,8 +73,9 @@ export class VitalsCollector {
     });
     this.observe("longtask", (entries) => {
       for (const entry of entries) {
-        if (this.fcp !== undefined && entry.startTime >= this.fcp)
-          {this.totalBlockingMs += Math.max(0, entry.duration - LONG_TASK_BASELINE_MS);}
+        if (this.fcp !== undefined && entry.startTime >= this.fcp) {
+          this.totalBlockingMs += Math.max(0, entry.duration - LONG_TASK_BASELINE_MS);
+        }
       }
     });
     this.observe(

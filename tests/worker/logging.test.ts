@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import rawLogging from "../../src/content/logging.json";
 import { LogLevel } from "../../src/enums/LogLevel";
 import { loggingSchema } from "../../src/schemas/loggingSchema";
@@ -139,5 +139,22 @@ describe("Logger + channels", () => {
       requestId: "r",
     });
     expect(ignoredUnknown.requestId).toBe("r");
+  });
+
+  it("writes the readable 5W line when LOG_FORMAT is pretty, JSON otherwise", () => {
+    const lines: string[] = [];
+    const write = vi.spyOn(console, "error").mockImplementation((line: string) => {
+      lines.push(line);
+    });
+    for (const format of ["pretty", undefined]) {
+      const environment = { LOG_CHANNEL: "stderr", ...(format ? { LOG_FORMAT: format } : {}) };
+      const logger = createLogger({ config: loggingConfig, environment, actor: "Worker", requestId: "r-1" });
+      logger.error({ event: "contact_undelivered", location: "SubmitContactAction", reason: "no binding" });
+    }
+    write.mockRestore();
+    expect(lines[0]).toMatch(
+      /^\[.+\] ERROR who=Worker what=contact_undelivered where=SubmitContactAction why="no binding" ref=r-1/,
+    );
+    expect(JSON.parse(lines[1] ?? "")).toMatchObject({ event: "contact_undelivered", requestId: "r-1" });
   });
 });

@@ -1,6 +1,5 @@
+import { FadePhase } from "../enums/FadePhase";
 import { useEffect, useRef, useState } from "preact/hooks";
-
-type Phase = "hidden" | "enter-start" | "enter-end" | "shown" | "leave-start" | "leave-end";
 
 interface FadeErrorProps {
   readonly message: string;
@@ -13,7 +12,7 @@ interface FadeErrorProps {
 
 /** Reproduces Alpine's x-show + x-transition:enter/leave class choreography for an alert paragraph. */
 export default function FadeError({ message, className, transitionPrefix, enterMs, leaveMs }: FadeErrorProps) {
-  const [phase, setPhase] = useState<Phase>("hidden");
+  const [phase, setPhase] = useState<FadePhase>(FadePhase.Hidden);
   const lastMessage = useRef(message);
   if (message) lastMessage.current = message;
 
@@ -26,19 +25,19 @@ export default function FadeError({ message, className, transitionPrefix, enterM
       });
     };
     if (message) {
-      setPhase("enter-start");
+      setPhase(FadePhase.EnterStart);
       afterFrames(() => {
-        setPhase("enter-end");
+        setPhase(FadePhase.EnterEnd);
         timerId = window.setTimeout(() => {
-          setPhase("shown");
+          setPhase(FadePhase.Shown);
         }, enterMs);
       });
     } else {
-      setPhase((current) => (current === "hidden" ? current : "leave-start"));
+      setPhase((current) => (current === FadePhase.Hidden ? current : FadePhase.LeaveStart));
       afterFrames(() => {
-        setPhase((current) => (current === "hidden" ? current : "leave-end"));
+        setPhase((current) => (current === FadePhase.Hidden ? current : FadePhase.LeaveEnd));
         timerId = window.setTimeout(() => {
-          setPhase("hidden");
+          setPhase(FadePhase.Hidden);
         }, leaveMs);
       });
     }
@@ -48,18 +47,18 @@ export default function FadeError({ message, className, transitionPrefix, enterM
     };
   }, [message, enterMs, leaveMs]);
 
-  const transitionClasses: Record<Phase, string> = {
-    hidden: "",
-    "enter-start": `${transitionPrefix}-enter ${transitionPrefix}-enter-start`,
-    "enter-end": `${transitionPrefix}-enter ${transitionPrefix}-enter-end`,
-    shown: "",
-    "leave-start": `${transitionPrefix}-leave ${transitionPrefix}-leave-start`,
-    "leave-end": `${transitionPrefix}-leave ${transitionPrefix}-leave-end`,
+  const transitionClasses: Record<FadePhase, string> = {
+    [FadePhase.Hidden]: "",
+    [FadePhase.EnterStart]: `${transitionPrefix}-enter ${transitionPrefix}-enter-start`,
+    [FadePhase.EnterEnd]: `${transitionPrefix}-enter ${transitionPrefix}-enter-end`,
+    [FadePhase.Shown]: "",
+    [FadePhase.LeaveStart]: `${transitionPrefix}-leave ${transitionPrefix}-leave-start`,
+    [FadePhase.LeaveEnd]: `${transitionPrefix}-leave ${transitionPrefix}-leave-end`,
   };
   const classes = [className, transitionClasses[phase]].filter(Boolean).join(" ");
 
   return (
-    <p className={classes} role="alert" hidden={phase === "hidden"}>
+    <p className={classes} role="alert" hidden={phase === FadePhase.Hidden}>
       {lastMessage.current}
     </p>
   );

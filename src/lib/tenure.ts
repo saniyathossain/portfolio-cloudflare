@@ -35,8 +35,8 @@ export function parseMonthYear(text: string): Date | null {
 }
 
 /**
- * "5 years 3 months" when there is a remainder, "2 years" for an exact multiple of 12, and months only for a
- * sub-year stint — never a misleading "1 year" or "0 years".
+ * "5 years 3 months" when there is a remainder, "2 years" for an exact multiple of 12, and months only for a sub-year
+ * stint — never a misleading "1 year" or "0 years".
  */
 export function formatTenureMonths(requestedMonths: number): Tenure {
   const totalMonths = Math.max(1, requestedMonths);

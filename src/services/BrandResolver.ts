@@ -8,39 +8,35 @@ import type { BrandCatalog, UiConfig } from "../types/UiConfig";
 export class BrandResolver {
   constructor(
     private readonly catalog: BrandCatalog,
-    private readonly ui: Pick<UiConfig, "brandTint" | "brandIconBasePath">,
+    private readonly uiConfig: Pick<UiConfig, "brandTint" | "brandIconBasePath">,
   ) {}
 
   /** Every tint `resolve` can return (each catalogued stack plus the unknown-brand fallback). */
   allTints(): string[] {
     const tints = Object.values(this.catalog.entries).map(
-      (entry) => entry.tint ?? deriveUiTint(entry.color, this.ui.brandTint),
+      (entry) => entry.tint ?? deriveUiTint(entry.color, this.uiConfig.brandTint),
     );
-    tints.push(deriveUiTint(this.ui.brandTint.unknownBrandColor, this.ui.brandTint));
+    tints.push(deriveUiTint(this.uiConfig.brandTint.unknownBrandColor, this.uiConfig.brandTint));
     return tints;
   }
 
   resolve(stackName: string): StackBrand {
     const lookupKey = stackName.toLowerCase().trim();
     const entry = this.catalog.entries[lookupKey];
-    const rawColor = entry?.color ?? this.ui.brandTint.unknownBrandColor;
-    const color = entry?.tint ?? deriveUiTint(rawColor, this.ui.brandTint);
+    const rawColor = entry?.color ?? this.uiConfig.brandTint.unknownBrandColor;
+    const color = entry?.tint ?? deriveUiTint(rawColor, this.uiConfig.brandTint);
     return {
       label: stackName,
       color,
       colorClass: brandColorClass(color),
       rawColor,
-      iconSrc: entry ? `${this.ui.brandIconBasePath}/${entry.icon}.svg` : null,
+      iconSrc: entry ? `${this.uiConfig.brandIconBasePath}/${entry.icon}.svg` : null,
       monogram: (stackName.trim().charAt(0) || "?").toUpperCase(),
       foreground: readableForeground(color),
     };
   }
 
-  /**
-   * Drops stack names whose icon already appears earlier in the same list, so two pills never show the same logo
-   * (e.g. "Laravel Horizon" after "Laravel", "RediSearch" after "Redis" — each is a part of the first and has no
-   * logo of its own). Names without an icon are always kept: their monogram is unique to them.
-   */
+  /** Drops names whose icon already appears in the list, so no logo shows twice. */
   distinctByIcon(stackNames: readonly string[]): string[] {
     const seenIcons = new Set<string>();
     return stackNames.filter((stackName) => {

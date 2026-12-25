@@ -1,3 +1,4 @@
+import { SecurityEventName } from "../../enums/SecurityEventName";
 import { HttpStatus } from "../../enums/HttpStatus";
 import { hasControlCharacter } from "../support/controlCharacters";
 import type { SecurityConfig } from "../../types/SecurityConfig";
@@ -14,8 +15,7 @@ export type GuardVerdict =
   | {
       readonly allowed: false;
       readonly status: HttpStatus;
-      /** Machine-readable log event, e.g. "scanner_probe". */
-      readonly event: string;
+      readonly event: SecurityEventName;
       /** Human-readable cause for the log record only; never sent to the visitor. */
       readonly reason: string;
     };
@@ -23,7 +23,7 @@ export type GuardVerdict =
 const ALLOWED: GuardVerdict = { allowed: true };
 const API_PREFIX = "/api/";
 
-function reject(status: HttpStatus, event: string, reason: string): GuardVerdict {
+function reject(status: HttpStatus, event: SecurityEventName, reason: string): GuardVerdict {
   return { allowed: false, status, event, reason };
 }
 
@@ -40,39 +40,42 @@ export interface RequestGuard {
   inspect(request: Request): GuardVerdict;
 }
 
+/** Refuses paths that are malformed or try to climb out of the site root. Undefined when the path is clean. */
+function inspectPath(decodedPath: string | undefined): GuardVerdict | undefined {
+  if (decodedPath === undefined) {
+    return reject(GUARD_STATUS.badRequest, SecurityEventName.BadEncoding, "path is not valid percent-encoding");
+  }
+  if (hasControlCharacter(decodedPath)) {
+    return reject(GUARD_STATUS.badRequest, SecurityEventName.ControlCharacters, "control character in path");
+  }
+  if (decodedPath.includes("\\") || decodedPath.split("/").includes("..")) {
+    return reject(GUARD_STATUS.badRequest, SecurityEventName.PathTraversal, "traversal sequence in path");
+  }
+  return undefined;
+}
+
 /** Cheap, pure first line of defence: runs before any asset-store or KV work, so abusive traffic costs almost nothing. */
 export function createRequestGuard(config: SecurityConfig): RequestGuard {
   const blockedPatterns = config.blockedPathPatterns.map((source) => new RegExp(source));
+  const allowedMethods: readonly string[] = config.allowedMethods;
+
+  function inspectProbe(path: string): GuardVerdict | undefined {
+    const probe = blockedPatterns.find((pattern) => pattern.test(path.toLowerCase()));
+    return probe && reject(GUARD_STATUS.notFound, SecurityEventName.ScannerProbe, `matched ${probe.source}`);
+  }
 
   return {
     inspect(request) {
-      const url = new URL(request.url);
-      const isApi = url.pathname.startsWith(API_PREFIX);
-
-      if (!isApi && !(config.allowedMethods as readonly string[]).includes(request.method)) {
-        return reject(
-          GUARD_STATUS.methodNotAllowed,
-          "method_blocked",
-          `${request.method} is not served on static paths`,
-        );
+      const { pathname } = new URL(request.url);
+      if (!pathname.startsWith(API_PREFIX) && !allowedMethods.includes(request.method)) {
+        const reason = `${request.method} is not served on static paths`;
+        return reject(GUARD_STATUS.methodNotAllowed, SecurityEventName.MethodBlocked, reason);
       }
       if (request.url.length > config.limits.maxUrlLength) {
-        return reject(GUARD_STATUS.uriTooLong, "url_too_long", `url length ${request.url.length}`);
+        return reject(GUARD_STATUS.uriTooLong, SecurityEventName.UrlTooLong, `url length ${request.url.length}`);
       }
-
-      const decodedPath = decodePath(url.pathname);
-      if (decodedPath === undefined)
-        {return reject(GUARD_STATUS.badRequest, "bad_encoding", "path is not valid percent-encoding");}
-      if (hasControlCharacter(decodedPath))
-        {return reject(GUARD_STATUS.badRequest, "control_characters", "control character in path");}
-      if (decodedPath.includes("\\") || decodedPath.split("/").includes("..")) {
-        return reject(GUARD_STATUS.badRequest, "path_traversal", "traversal sequence in path");
-      }
-
-      const lowerPath = decodedPath.toLowerCase();
-      const probe = blockedPatterns.find((pattern) => pattern.test(lowerPath));
-      if (probe) return reject(GUARD_STATUS.notFound, "scanner_probe", `matched ${probe.source}`);
-      return ALLOWED;
+      const decodedPath = decodePath(pathname);
+      return inspectPath(decodedPath) ?? inspectProbe(decodedPath ?? "") ?? ALLOWED;
     },
   };
 }

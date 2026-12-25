@@ -18,7 +18,7 @@ export interface ContentRepository {
   brands(): BrandCatalog;
   icons(): IconCatalog;
   errors(): ErrorCatalog;
-  ui(): UiConfig;
+  uiConfig(): UiConfig;
 }
 
 export interface ContentSources {
@@ -56,7 +56,7 @@ export class JsonContentRepository implements ContentRepository {
 
   constructor(private readonly sources: ContentSources = SHIPPED_SOURCES) {}
 
-  ui(): UiConfig {
+  uiConfig(): UiConfig {
     this.cachedUi ??= parseOrThrow("ui.json", uiSchema, this.sources.ui);
     return this.cachedUi;
   }
@@ -77,7 +77,11 @@ export class JsonContentRepository implements ContentRepository {
   }
 
   portfolio(): Portfolio {
-    this.cachedPortfolio ??= parseOrThrow("portfolio.json", createPortfolioSchema(this.ui()), this.sources.portfolio);
+    this.cachedPortfolio ??= parseOrThrow(
+      "portfolio.json",
+      createPortfolioSchema(this.uiConfig()),
+      this.sources.portfolio,
+    );
     return this.cachedPortfolio;
   }
 }

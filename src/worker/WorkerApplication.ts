@@ -1,3 +1,5 @@
+import { SecurityEventName } from "../enums/SecurityEventName";
+import { environmentText } from "./support/environmentText";
 import { EnvVar } from "../enums/EnvVar";
 import { HttpStatus } from "../enums/HttpStatus";
 import type { SecuritySeverity as SecuritySeverityType } from "../enums/SecuritySeverity";
@@ -15,6 +17,7 @@ import { buildSecurityHeaders, CSP_REPORT_PATH } from "./security/headers";
 import type { GuardVerdict } from "./security/requestGuard";
 import { logSecurityEvent } from "./security/securityEvents";
 import { isMaintenanceOn } from "./services/FeatureFlags";
+import type { TrafficGate } from "./security/TrafficGate";
 import type { WorkerEnvironment } from "./types/WorkerEnvironment";
 
 const CONTACT_PATH = "/api/contact";
@@ -22,6 +25,7 @@ const VITALS_PATH = "/api/vitals";
 
 export interface WorkerApplicationDependencies {
   readonly security: SecurityServices;
+  readonly trafficGate: TrafficGate;
   readonly contact: ContactController;
   readonly cspReports: CspReportController;
   readonly vitals: VitalsController;
@@ -30,11 +34,7 @@ export interface WorkerApplicationDependencies {
 
 type RejectedVerdict = Extract<GuardVerdict, { allowed: false }>;
 
-/**
- * The request pipeline, in order: request guard → CORS preflight → maintenance gate → API routes → static site.
- * Each layer is its own collaborator; this class only decides the order and turns uncaught failures into the
- * shell-console 500 page (the visitor sees only the reference id; the exception goes to the log).
- */
+/** The request pipeline, in order: traffic gate (bans, flood limits) → request guard → CORS preflight → maintenance gate → API routes → static site. */
 export class WorkerApplication {
   /** Environments whose invalid variables were already reported (once per isolate, not once per request). */
   private readonly reportedEnvironments = new WeakSet<object>();
@@ -58,11 +58,12 @@ export class WorkerApplication {
   }
 
   private async route(request: Request, environment: WorkerEnvironment, logger: Logger): Promise<Response> {
-    const { security, contact, cspReports, vitals, staticSite } = this.dependencies;
-    const url = new URL(request.url);
-
+    const { security, trafficGate, contact, cspReports, vitals, staticSite } = this.dependencies;
     const { config, issues } = security.configResolver.resolve(environment);
     this.reportConfigIssues(environment, logger, issues);
+
+    const refusal = await trafficGate.refuse(request, logger, config);
+    if (refusal) return refusal;
 
     const verdict = security.guardFor(config).inspect(request);
     if (!verdict.allowed) return this.rejected(request, logger, verdict, config);
@@ -76,25 +77,35 @@ export class WorkerApplication {
     }
 
     // Maintenance mode is a hard site-wide 503; the owner bypasses it with ?preview=<ADMIN_TOKEN>.
-    let isPreview = false;
-    if (isMaintenanceOn(environment)) {
-      const adminToken = environment[EnvVar.AdminToken];
-      isPreview =
-        typeof adminToken === "string" &&
-        adminToken !== "" &&
-        timingSafeEqual(url.searchParams.get("preview") ?? "", adminToken);
-      if (!isPreview) return this.maintenance(request, environment, logger, config);
-    }
+    const isUnderMaintenance = isMaintenanceOn(environment);
+    const isPreview = isUnderMaintenance && this.hasPreviewAccess(request, environment, logger);
+    if (isUnderMaintenance && !isPreview) return this.maintenance(request, environment, logger, config);
 
-    const endpoint = { [CSP_REPORT_PATH]: cspReports, [CONTACT_PATH]: contact, [VITALS_PATH]: vitals }[url.pathname];
+    const { pathname } = new URL(request.url);
+    const endpoint = { [CSP_REPORT_PATH]: cspReports, [CONTACT_PATH]: contact, [VITALS_PATH]: vitals }[pathname];
     if (endpoint) return endpoint.handle(request, environment, logger, config);
     return staticSite.respond(request, environment, logger, { isPreview });
+  }
+
+  /** `?preview=` carries the admin token, so a wrong one is a login attempt: logged, and counted towards a ban. */
+  private hasPreviewAccess(request: Request, environment: WorkerEnvironment, logger: Logger): boolean {
+    const suppliedToken = new URL(request.url).searchParams.get("preview");
+    if (suppliedToken === null) return false;
+    const adminToken = environmentText(environment, EnvVar.AdminToken) ?? "";
+    const isOwner = adminToken !== "" && timingSafeEqual(suppliedToken, adminToken);
+    if (isOwner) return true;
+    logSecurityEvent(logger.forActor("WorkerApplication"), request, {
+      event: SecurityEventName.PreviewTokenRejected,
+      severity: SecuritySeverity.High,
+      reason: "maintenance preview token did not match",
+    });
+    return false;
   }
 
   /** Bare status for the visitor; the reason goes to the security log. */
   private rejected(request: Request, logger: Logger, verdict: RejectedVerdict, config: SecurityConfig): Response {
     const severity: SecuritySeverityType =
-      verdict.event === "scanner_probe" ? SecuritySeverity.Low : SecuritySeverity.Medium;
+      verdict.event === SecurityEventName.ScannerProbe ? SecuritySeverity.Low : SecuritySeverity.Medium;
     logSecurityEvent(logger.forActor("RequestGuard"), request, {
       event: verdict.event,
       severity,

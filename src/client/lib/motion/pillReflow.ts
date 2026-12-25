@@ -1,21 +1,14 @@
-/**
- * When pill rows wrap (label reveal), glide their container height so everything below slides instead of jumping —
- * next-element-agnostic via document flow (Editorial, Stats, or any future section). Experience: .exp-details; Skills
- * flat: .skills-flat; Skills cards: .glass-panel.
- *
- * Portfolio of Mohammad Saniyat Hossain — https://saniyat.com
- * @author  Mohammad Saniyat Hossain
- * @license Proprietary — all rights reserved.
- */
+/** Glides a pill row's height when it wraps, so the content below slides instead of jumping. */
+import { forceReflow } from "../effects/dom";
+
 const FALLBACK_REFLOW_MS = 440;
 const FALLBACK_EASE = "cubic-bezier(0.23, 0.84, 0.35, 1)";
 
-type ReflowKind = "exp" | "skills-flat" | "skills-card";
-
 interface ReflowTarget {
-  panel: HTMLElement;
-  inner: HTMLElement;
-  kind: ReflowKind;
+  readonly panel: HTMLElement;
+  readonly inner: HTMLElement;
+  /** An Experience panel, which has its own open and close animation. */
+  readonly isAccordion: boolean;
 }
 
 /** Per-panel animation bookkeeping. */
@@ -71,7 +64,7 @@ function resolveExperienceTarget(panel: HTMLElement): ReflowTarget | null {
   if (!panel.classList.contains("is-open")) return null;
   const inner = panel.querySelector<HTMLElement>(".exp-details__inner");
   if (!inner) return null;
-  return { panel, inner, kind: "exp" };
+  return { panel, inner, isAccordion: true };
 }
 
 function resolveReflowTarget(row: HTMLElement | null): ReflowTarget | null {
@@ -83,25 +76,20 @@ function resolveReflowTarget(row: HTMLElement | null): ReflowTarget | null {
   const skillsPanel = row.closest<HTMLElement>(".skills-flat__panel");
   if (skillsPanel) {
     const inner = skillsPanel.querySelector<HTMLElement>(".skills-flat__inner") ?? skillsPanel;
-    return { panel: skillsPanel, inner, kind: "skills-flat" };
+    return { panel: skillsPanel, inner, isAccordion: false };
   }
 
   const skillsFlat = row.closest<HTMLElement>(".skills-flat");
   if (skillsFlat) {
     const inner = skillsFlat.querySelector<HTMLElement>(".skills-flat__inner") ?? skillsFlat;
     const panel = skillsFlat.querySelector<HTMLElement>(".skills-flat__panel") ?? skillsFlat;
-    return { panel, inner, kind: "skills-flat" };
+    return { panel, inner, isAccordion: false };
   }
 
   const skillCard = row.closest<HTMLElement>("#skills .glass-panel");
-  if (skillCard) return { panel: skillCard, inner: skillCard, kind: "skills-card" };
+  if (skillCard) return { panel: skillCard, inner: skillCard, isAccordion: false };
 
   return null;
-}
-
-/** Reading offsetHeight flushes pending style/layout so the next inline write starts a fresh transition. */
-function forceLayout(element: HTMLElement): number {
-  return element.offsetHeight;
 }
 
 function hasInlineStyle(element: Element): element is StyledElement {
@@ -151,7 +139,7 @@ function readTargetHeight(panel: HTMLElement, inner: HTMLElement): number {
   const height = inner.scrollHeight;
   panel.style.height = previousHeight;
   panel.style.overflow = previousOverflow || "hidden";
-  forceLayout(panel);
+  forceReflow(panel);
   panel.style.transition = previousTransition;
   return height;
 }
@@ -178,7 +166,7 @@ function startHeightTransition(target: ReflowTarget, state: PanelState, toHeight
   if (state.onEnd) panel.removeEventListener("transitionend", state.onEnd);
   releaseCompositorLayer(state.layer);
 
-  forceLayout(panel);
+  forceReflow(panel);
 
   state.layer = compositorLayer(inner);
 
@@ -231,14 +219,19 @@ function stateFor(panel: HTMLElement): PanelState {
   return created;
 }
 
-function animateReflow(target: ReflowTarget, durationOverride: number | undefined, precomputedTo: number | null | undefined): void {
+function animateReflow(
+  target: ReflowTarget,
+  durationOverride: number | undefined,
+  precomputedTo: number | null | undefined,
+): void {
   const { panel } = target;
-  if (target.kind === "exp" && (!panel.classList.contains("is-open") || hasPendingHeightTimer(panel))) return;
+  if (target.isAccordion && (!panel.classList.contains("is-open") || hasPendingHeightTimer(panel))) return;
 
   const state = stateFor(panel);
   if (state.frame) cancelAnimationFrame(state.frame);
 
-  const durationMs = durationOverride === undefined || durationOverride === 0 ? readReflowMs(FALLBACK_REFLOW_MS) : durationOverride;
+  const durationMs =
+    durationOverride === undefined || durationOverride === 0 ? readReflowMs(FALLBACK_REFLOW_MS) : durationOverride;
   panelLockUntil.set(panel, performance.now() + durationMs + 140);
 
   state.frame = requestAnimationFrame(() => {
@@ -286,40 +279,30 @@ function observeTouchPillRows(): void {
   bindRows();
 }
 
-function handleHeightTransitionEnd(panel: HTMLElement): void {
-  if (panel.classList.contains("exp-details")) {
-    if (panel.classList.contains("is-open")) {
-      // Bubble phase (not capture): runs after toggleRole()'s finish() clears inline height, so pill-row reflow always
-      // has a pinned px baseline inside open accordions.
-      requestAnimationFrame(() => {
-        pinPanelHeight(panel);
-      });
-    } else {
-      panel.style.height = "";
-      panel.style.overflow = "";
-    }
+/** Open: hold the natural height, a frame later so the accordion has cleared its own inline height. Closed: let go. */
+function syncExperiencePanel(panel: HTMLElement): void {
+  if (panel.classList.contains("is-open")) {
+    pinNextFrame(panel);
     return;
   }
-  if (panel.classList.contains("skills-flat__panel")) {
-    requestAnimationFrame(() => {
-      pinPanelHeight(panel);
-    });
-  }
+  panel.style.height = "";
+  panel.style.overflow = "";
+}
+
+function pinNextFrame(panel: HTMLElement): void {
+  requestAnimationFrame(() => {
+    pinPanelHeight(panel);
+  });
+}
+
+function handleHeightTransitionEnd(panel: HTMLElement): void {
+  if (panel.classList.contains("exp-details")) syncExperiencePanel(panel);
+  else if (panel.classList.contains("skills-flat__panel")) pinNextFrame(panel);
 }
 
 function watchExperiencePanelClass(panel: HTMLElement): void {
-  new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      if (mutation.attributeName !== "class") continue;
-      if (panel.classList.contains("is-open")) {
-        requestAnimationFrame(() => {
-          pinPanelHeight(panel);
-        });
-      } else {
-        panel.style.height = "";
-        panel.style.overflow = "";
-      }
-    }
+  new MutationObserver(() => {
+    syncExperiencePanel(panel);
   }).observe(panel, { attributes: true, attributeFilter: ["class"] });
 }
 

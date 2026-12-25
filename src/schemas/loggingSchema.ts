@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LogDriver } from "../enums/LogDriver";
+import { LogFormat } from "../enums/LogFormat";
 import { LogLevel } from "../enums/LogLevel";
 
 const levelSchema = z.enum(LogLevel);
@@ -38,6 +39,8 @@ export const loggingSchema = z
     $comment: z.string().optional(),
     /** Channel used when `LOG_CHANNEL` is not set in the Worker environment. */
     default: channelNameSchema,
+    /** Console output; `LOG_FORMAT` overrides it per environment. */
+    format: z.enum(LogFormat),
     includeStackTrace: z.boolean(),
     /** Context keys (case-insensitive) whose values are replaced with "[redacted]". */
     redactedKeys: z.array(z.string().min(1)),
@@ -50,8 +53,8 @@ export const loggingSchema = z
     }
     for (const [channelName, channel] of Object.entries(config.channels)) {
       if (channel.driver !== LogDriver.Stack) continue;
-      for (const member of channel.channels) {
-        if (member in config.channels && member !== channelName) continue;
+      const badMembers = channel.channels.filter((member) => !(member in config.channels) || member === channelName);
+      for (const member of badMembers) {
         context.addIssue({
           code: "custom",
           path: ["channels", channelName, "channels"],

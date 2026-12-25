@@ -1,14 +1,7 @@
 [x-cloak] { display: none !important; }
 .svg-sprite { display: none; }
 
-/* Loader stage — site painted + progressively settled during splash. --load-dim/--load-scale are
-   set only twice by loader.js (load start, load end) — not per rAF frame — and interpolated here by
-   a CSS transition instead. GPU-safe channels only: `transform: scale` (compositor) carries the
-   settle; the dark .load-scrim overlay (own opacity/background-color transition, below) carries the
-   veil. `filter: blur()` was dropped from this rule — animating blur is not GPU-accelerated in
-   WebKit and was re-rasterizing the *entire* page subtree every frame for the loader's duration, the
-   single largest one-shot paint cost on first load. Duration is set inline by loader.js to match
-   FILL_MS so this stays in lockstep without a duplicated constant here. */
+/* Loader stage. Never animate filter here: WebKit re-rasterizes the whole page every frame. loader.js sets the duration. */
 html.is-loading .app-root {
   transform: scale(var(--load-scale, 1.003));
   transform-origin: center top;
@@ -23,27 +16,13 @@ html.is-loading .app-root {
 }
 html:not(.is-loading) .load-scrim { display: none; }
 
-/* Liquid-glass "warp" — a brief blur/refraction pulse across the scrolling content while a nav
-   click's smooth scroll is in flight (see scrollTo()/_liquidWarp() in app.js), echoing iOS's fluid
-   screen transitions. Scoped to #main, not .app-root: the fixed .site-header sits alongside <main>
-   as a sibling inside #app, so it was getting swept into the same blur — reading as the header
-   itself "disappearing" for the length of the scroll and snapping back once it cleared, since the
-   header is the one thing on screen that never actually moves. Excluding it keeps the header always
-   legible; the warp now only touches the content actually traveling past it.
-   Quick blur-in, slower glide back to clear — asymmetric via .is-liquid-warp's own (faster)
-   transition overriding the base (slower) one only while the class is present.
-   NOTE: the `.is-liquid-warp` override selector below repeats the `html:not(.is-loading)` prefix
-   on purpose — without it, the base rule's `html` element selector actually out-specifies a plain
-   `#main.is-liquid-warp` (an extra element point beats an extra one it doesn't have), so the
-   "fast entry" transition would silently never apply and everything would run at the slow (exit)
-   speed both ways. Same class of specificity bug as the hero-card's reveal-system conflict. */
+/* Brief pulse on #main while a nav click scrolls. The override repeats `html:not(.is-loading)` or the base rule outranks it. */
 html:not(.is-loading) #main {
   transition: opacity 0.5s var(--ease-glass), transform 0.5s var(--ease-glass);
 }
 html:not(.is-loading) #main.is-liquid-warp {
   transition: opacity 0.16s var(--ease-glass), transform 0.16s var(--ease-glass);
-  /* Scale/opacity only — filter:blur() on <main> re-rasterizes the whole page subtree every frame
-     during nav smooth-scroll and reads as jank on Safari; the warp is still perceptible without it. */
+  /* Scale and opacity only: blurring <main> janks in Safari. */
   opacity: 0.94;
   transform: scale(0.996);
 }
@@ -59,11 +38,7 @@ html:not(.is-loading) #main.is-liquid-warp {
   --line: #e6e5e2;
   --surface: #f1f0ee;
   --surface2: #e3e2df;
-  /* Copper — reinstated as the single locked accent per explicit instruction (was graphite for one
-     round, see docs/aidlc/27); --primary/--primary-deep alias --accent/--accent-dark directly rather
-     than duplicating the hex, so every root-tint-driven control (nav active state, .beam border glow
-     via var(--tint, var(--primary))) and every --accent-driven control (hero name, CTA icon glow)
-     stay a single source of truth instead of two copper values that could drift apart. */
+  /* --primary aliases --accent, so there is one copper value. */
   --accent: #b15f2c;
   --accent-bright: #cf8047;
   --accent-dark: #97501f;
@@ -95,40 +70,42 @@ html:not(.is-loading) #main.is-liquid-warp {
   --glass-border: rgba(255,255,255,.85);
   --glass-blur: blur(26px) saturate(215%);
   --glass-blur-lg: blur(38px) saturate(220%);
-  /* top light line + a full 1px hue-tinted rim (the "refracted edge") — --tint resolves per section/[data-ci] */
-  --glass-highlight: inset 0 1px 0 rgba(255,255,255,.96), inset 0 0 0 1px color-mix(in srgb, var(--tint) 32%, transparent);
+  --glass-highlight: var(--gleams), 0 0 0 0.5px color-mix(in srgb, var(--tint) 22%, rgba(24,30,56,.12));
   --glass-sheen: rgba(255,255,255,.95);
-  --glass-shadow: 0 22px 60px rgba(24,30,56,.13), 0 4px 14px rgba(24,30,56,.08);
-  --glass-shadow-hover: 0 32px 84px rgba(24,30,56,.20), 0 8px 22px rgba(24,30,56,.13);
+  --glass-shadow: 0 1px 2px rgba(24,30,56,.06), 0 10px 24px -14px rgba(24,30,56,.16), 0 34px 64px -34px rgba(24,30,56,.3);
+  --glass-shadow-hover: 0 1px 2px rgba(24,30,56,.07), 0 16px 34px -16px rgba(24,30,56,.22), 0 48px 84px -36px rgba(24,30,56,.38);
+  /* --gleams: light on both edges. --drop: selected tab. --pane, --bar: card and header body. */
+  --gleams: inset 0 0 0 1px rgba(255,255,255,.5), inset 1px 1.5px 1px -0.5px #fff, inset -1px -1.5px 1px -0.5px rgba(255,255,255,.9),
+    inset 0 0 22px -4px rgba(255,255,255,.7);
+  --drop: radial-gradient(130% 150% at 30% 0%, rgba(255,255,255,.98), rgba(255,255,255,.7) 58%, rgba(255,255,255,.5));
+  --pane: linear-gradient(165deg, rgba(255,255,255,.78), rgba(255,255,255,.5) 46%, rgba(255,255,255,.7));
+  --bar: linear-gradient(160deg, rgba(255,255,255,.58), rgba(255,255,255,.34) 55%, rgba(255,255,255,.54));
+  --bar-deep: inset 0 -16px 28px -24px rgba(24,30,56,.26), inset 0 0 24px -6px rgba(255,255,255,.55);
+  --bar-float: 0 1px 2px rgba(24,30,56,.08), 0 22px 48px -26px rgba(24,30,56,.42);
+  --thumb: 0 1px 2px rgba(24,30,56,.12), 0 8px 18px -8px rgba(24,30,56,.32);
+  --rim-light: conic-gradient(from 300deg,
+    rgba(255,255,255,1), color-mix(in srgb, var(--ink) 16%, transparent) 60deg, color-mix(in srgb, var(--ink) 16%, transparent) 115deg,
+    rgba(255,255,255,.72) 180deg, color-mix(in srgb, var(--ink) 14%, transparent) 245deg, color-mix(in srgb, var(--ink) 14%, transparent) 300deg,
+    rgba(255,255,255,1));
+  /* A squircle looks squarer than a circle, so it gets a larger radius. */
+  --smooth: 1;
   --radius-pill: 9999px;
-  --radius-card: 2rem;
-  --radius-card-sm: 1.25rem;
+  --radius-card: calc(2rem * var(--smooth));
+  --radius-card-sm: calc(1.25rem * var(--smooth));
   --radius-control: 0.875rem;
   --shell: 88rem;
   --watermark: 13rem;
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-reveal: cubic-bezier(0.22, 1, 0.28, 1);
-  /* Matches --ease-smooth's shape — an even, gradual decel with no fast-snap onset (unlike
-     --ease-spring/--ease-reveal, whose y>1 early control point front-loads most of the visible
-     motion into the first ~20% of the transition, then coasts — fine for a single block-level
-     element, but read as an abrupt "snap then drift" wave across many small per-word spans in a
-     row). Kept as its own token (not literally var(--ease-smooth)) so the two can still be tuned
-     independently later. */
   --ease-word: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-hover: cubic-bezier(0.25, 0.9, 0.35, 1);
-  /* Small tile/logo hover lift — snappier settle than --ease-hover, used across the tenure badges,
-     logo tiles, and role-tag chips (previously hand-repeated as a raw cubic-bezier in 6 places). */
   --ease-tile: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* macOS Tahoe deceleration — soft, fluid settle (from cursor-presentation) */
   --ease-glass: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-smooth: cubic-bezier(0.22, 0.61, 0.36, 1);
-  /* Pronounced "back-out" overshoot — a liquid tile that stretches past its target then settles,
-     like iOS's fluid tab-bar indicator. Only for small, bounded UI (nav pill) — never large panels. */
   --ease-liquid: cubic-bezier(0.3, 1.9, 0.6, 1);
   --dur-fast: 0.45s;
   --dur-mid: 0.7s;
-  /* Content-swap speed (hero-card carousel) — nothing else in this file sits in the 150-250ms
-     "dropdown/select" range a text-content swap calls for; --dur-fast (450ms) is 2-3x too slow. */
   --dur-swap: 0.18s;
   --dur-slow: 1.05s;
   --dur-reveal: 0.56s;
@@ -142,8 +119,6 @@ html:not(.is-loading) #main.is-liquid-warp {
   --dur-pill-panel-reflow: 0.44s;
   --ease-pill-flip: cubic-bezier(0.23, 0.84, 0.35, 1);
   --dur-pill-sheen: 1.05s;
-  /* Shared button/control sizing + motion tokens — nothing owned this before this rule, so every
-     pill hard-coded its own padding/height/font and hover took an un-snappy 0.45s. */
   --control-pad-x: 1.5rem;
   --control-pad-y: 0.375rem;
   --control-gap: 0.75rem;
@@ -152,9 +127,10 @@ html:not(.is-loading) #main.is-liquid-warp {
   --dur-btn-hover: 0.22s;
   --dur-btn-press: 0.13s;
   --ease-btn: var(--ease-hover);
-  /* Inter-first on every platform → identical look on Mac/iOS/Windows/Android/Linux (see doc 19).
-     "Inter Fallback" is metric-matched so there's no CLS before Inter loads. */
-  --font-sans: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Allo (SIL OFL, self-hosted, doc 74). Fallback faces are metric-matched, so the swap causes no layout shift. */
+  --font-sans: "Allo", "Allo Fallback", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Large sizes: the title cut, narrower with rounded corners. */
+  --font-title: "Allo Title", "Allo Title Fallback", var(--font-sans);
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   --text-sh: 0 1px 0 rgba(255,255,255,.9), 0 1px 2px rgba(17,17,17,.1), 0 2px 10px rgba(17,17,17,.05);
   --text-sh-sm: 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(17,17,17,.07);
@@ -178,50 +154,46 @@ html:not(.is-loading) #main.is-liquid-warp {
   --shadow-outset-sm: 0 1px 0 rgba(255,255,255,.95), 0 2px 5px rgba(17,17,17,.07), 0 6px 14px rgba(17,17,17,.06);
   --shadow-outset-md: 0 1px 0 rgba(255,255,255,.98), 0 4px 10px rgba(17,17,17,.08), 0 12px 28px rgba(17,17,17,.08);
   --shadow-outset-hover: 0 2px 0 rgba(255,255,255,.98), 0 8px 22px rgba(17,17,17,.1), 0 16px 36px rgba(17,17,17,.08);
-  /* Fluid section rhythm — tablet↔desktop interpolates; used by .sec-pad / .sec-pad-b (not blanket .sec).
-     Doc 56: tightened from 5–7rem to 2–3rem per side (≈ 64–96 px between sections instead of 150–224 px). */
   --sec-py: clamp(2rem, 1.4rem + 1.4vw, 3rem);
 }
+@supports (corner-shape: squircle) { :root { --smooth: 1.5; } }
 
 .sec-pad { padding-block: var(--sec-py); }
 .sec-pad-b { padding-bottom: var(--sec-py); }
 
 @font-face {
-  font-family: "Inter";
+  font-family: "Allo";
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/assets/fonts/allo-text-latin.woff2") format("woff2");
 }
-
-/* Metric-matched fallback (Arial tuned to Inter's metrics) → the swap to Inter causes no layout shift (CLS-safe).
-   Result: identical type across Mac / iOS / Windows / Android / Linux once Inter (self-hosted, same-origin) loads. */
+/* One static 600 cut; the declared range keeps 700/800 headings from being faux-bolded. */
 @font-face {
-  font-family: "Inter Fallback";
-  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
-  ascent-override: 90.44%;
-  descent-override: 22.52%;
+  font-family: "Allo Title";
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: optional;
+  src: url("/assets/fonts/allo-title-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Allo Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Helvetica Neue"), local("Roboto");
+  size-adjust: 106.3%;
+  ascent-override: 91.1%;
+  descent-override: 22.7%;
   line-gap-override: 0%;
-  size-adjust: 107.06%;
 }
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-panel,
-  .glass-card,
-  .hero-card,
-  .brand-pill {
-    background: var(--glass-bg-strong);
-  }
-  .editorial-tabs {
-    background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.54));
-  }
-  .editorial-search__orb {
-    background: linear-gradient(180deg, rgba(255,255,255,.68), rgba(255,255,255,.5));
-  }
+@font-face {
+  font-family: "Allo Title Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+  font-weight: 600 800;
+  size-adjust: 90%;
+  ascent-override: 107.6%;
+  descent-override: 26.8%;
+  line-gap-override: 0%;
 }
-
-/* Scrolling glass uses faux-frost (opaque --frost-bg + gradient films), so no mobile blur fallback needed. */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -235,6 +207,7 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   scroll-behavior: smooth;
+  scroll-padding-top: 6.5rem; /* keeps a focused element clear of the fixed header */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -286,20 +259,11 @@ body::before {
     radial-gradient(42vmax 42vmax at 4% 90%, rgba(255,159,10,.07), transparent 58%),
     radial-gradient(32vmax 32vmax at 48% 48%, rgba(255,92,138,.035), transparent 62%),
     radial-gradient(28vmax 28vmax at 72% 38%, rgba(177,95,44,.03), transparent 65%);
-  /* Radius halved (28px→14px): the blurred raster covers this layer's full inset(-25vmax) box — a
-     far larger area than the viewport — so blur cost scales with that huge area × radius even though
-     it's painted once, not per frame. 14px still reads as a soft ambient wash at this size. */
+  /* Blur cost scales with this layer's huge box: keep the radius low. */
   filter: blur(14px) saturate(118%);
-  /* Only the transform drift animates — the old auroraHue keyframe animated `filter: hue-rotate()`
-     on this full-viewport blurred layer every frame, which WebKit repaints continuously (a real,
-     always-on Safari cost). The 8deg hue shift over 52s was imperceptible; dropping it leaves the
-     blur static (painted once, composited) while auroraDrift stays transform-only (compositor-safe). */
+  /* Animate transform only: an animated filter here repaints the viewport every frame in WebKit. */
   animation: auroraDrift 34s ease-in-out infinite alternate;
-  /* Without this hint, every scroll-driven --aurora-y write (motion.js's settleHeroFloat()) forced a
-     full repaint of this huge blurred inset(-25vmax) layer instead of a cheap compositor-only move —
-     confirmed via a real Chromium performance trace as the single biggest contributor to scroll
-     jank (~40% of dropped frames). will-change guarantees the promoted layer the comment above
-     already assumed existed. */
+  /* Needed: without its own layer, each --aurora-y write repaints this whole blurred box. */
   will-change: transform;
 }
 body::after {
@@ -309,9 +273,7 @@ body::after {
     radial-gradient(90vmax 70vmax at 100% 100%, rgba(177,95,44,.04), transparent 62%),
     linear-gradient(180deg, rgba(241,240,238,.06), rgba(241,240,238,.22));
 }
-/* Translate-only (no scale): scaling a filter:blur() layer makes WebKit re-rasterize the blur every
-   frame — a constant Safari cost on this full-viewport blurred pseudo. Translation just moves the
-   already-rasterized texture on the compositor, so the drift stays smooth everywhere. */
+/* No scale: it makes WebKit re-rasterize the blur every frame. */
 @keyframes auroraDrift {
   0%   { transform: translate3d(0, var(--aurora-y, 0px), 0); }
   50%  { transform: translate3d(-2%, calc(1.5% + var(--aurora-y, 0px)), 0); }
@@ -320,18 +282,13 @@ body::after {
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
 /* Desktop canvas aurora supersedes the CSS drift — running both stacks two full-viewport blurs. */
 html.has-aurora body::before { animation: none; opacity: 0.82; }
-/* Battery: freeze every always-on decorative animation while the page is hidden or the window is
-   blurred (app.js toggles html.is-idle). They resume seamlessly on return, so nothing visible
-   changes — it just stops burning GPU/battery compositing them in the background. The clock is
-   intentionally excluded (pausing a phase-locked sweep would desync it; its cost is negligible). */
+/* html.is-idle: page hidden or window blurred. The clock is excluded, a pause would desync it. */
 html.is-idle body::before,
 html.is-idle .brand-bismillah,
 html.is-idle .brand-bismillah-wrap::after,
 html.is-idle .beam::before {
   animation-play-state: paused;
 }
-/* Same idea, scoped to viewport instead of tab-focus (motion.js's pauseOffscreenDecor): stops the
-   conic beam repaint + create-band pulse/float the moment their section scrolls out of view. */
 .beam.is-paused::before,
 .create-band--flow.is-paused .create-band__tile,
 .create-band--flow.is-paused .create-band__icon,
@@ -339,16 +296,10 @@ html.is-idle .beam::before {
   animation-play-state: paused;
 }
 
-/* Aurora canvas — real flowing gradient field (desktop/fine-pointer only, injected by aurora.js).
-   Paints on top of the ::before orbs (same z-layer, later in DOM), under the ::after veil. Low-res
-   buffer upscaled + CSS-blurred so it reads as soft liquid light. */
 #auroraCanvas {
   position: fixed; inset: 0; width: 100%; height: 100%;
   z-index: -2; pointer-events: none;
   opacity: 0; transition: opacity 1.4s var(--ease-glass, ease);
-  /* 26px, not 44px/62px: the canvas is already a low-res upscaled buffer, so a lighter blur reads
-     nearly identical but is a much cheaper filtered layer for WebKit to composite on every ~24fps
-     canvas redraw (aurora.js) as it parallaxes on scroll. */
   filter: blur(26px) saturate(110%);
   transform: translate3d(0, var(--aurora-y, 0px), 0);
   will-change: transform, opacity;
@@ -411,16 +362,10 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   transition: transform 0.5s var(--ease-glass), box-shadow 0.5s var(--ease-glass),
               border-color 0.5s var(--ease-glass);
 }
-/* Reusable "liquid glass" card material — the exact frosted look loved on the hero Now-card: a
-   translucent white gradient, a bright top gloss line, a hairline ring and a soft deep shadow. Meant
-   to float over a visible background so the aurora subtly shows through it. Defined AFTER .glass-card
-   so adding both classes simply swaps the opaque frost for this see-through glass. */
+/* Must stay after .glass-card, which it overrides. */
 .glass-lux {
-  background: linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,.55) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.9),
-    0 0 0 1px rgba(230,229,226,.4),
-    0 18px 46px -12px rgba(17,17,17,.16);
+  background: var(--pane);
+  box-shadow: var(--gleams), var(--glass-shadow);
 }
 .glass-card::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -434,19 +379,13 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   display: grid; align-items: center;
   grid-template-columns: 1fr;
   gap: 1rem 1.15rem;
-  /* The base .glass-card clips its contents (overflow:hidden + contain:paint), which trapped the
-     tenure popover inside the card so it was cut off by the card edge — z-index can't escape a clip.
-     Education rows opt out of the clip (the gloss/sheen still clip to their own border-radius), and
-     the hovered row lifts above its siblings so the popover renders on top, exactly like Experience. */
+  /* No clip here: the tenure popover has to leave the card. */
   overflow: visible;
   contain: none;
 }
 .edu-row:has(.popover:hover),
 .edu-row:has(.popover:focus-within),
 .edu-row:has(.popover.is-open) { z-index: 200; }
-/* Logo + years/school/degree wrapped in a link to the institute's site — its own nested grid
-   replicates the auto/1fr logo+body split the outer row used to apply directly, since merging
-   them into one link changed the outer row from 2-3 direct children down to 2 (link + place). */
 .edu-row__link {
   display: grid; align-items: center;
   grid-template-columns: auto 1fr;
@@ -454,13 +393,7 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   min-width: 0;
   color: inherit; text-decoration: none;
 }
-/* Unified 0.65s glass choreography (card/logo/school/spec) + trailing sheen — real hover only.
-   Coarse gets an :active press instead of the old always-on lift (which fought press physics).
-   All four properties live on ONE rule deliberately: .edu-row.glass-card and .edu-row.sheen are
-   equal specificity (0,2,0) and match the same element, so two separate `transition` shorthands
-   don't merge — the later one (source order) replaced the whole list, silently dropping
-   transform/box-shadow/border-color (the hover-lift + top-border fade snapped instantly instead of
-   easing) and leaving only the sheen sweep animated. */
+/* All four transitions in one rule: .sheen has equal specificity and would replace the list. */
 .edu-row.glass-card {
   transition:
     transform 0.65s var(--ease-glass),
@@ -490,15 +423,11 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   }
 }
 .edu-row .edu-place { display: none; }
-/* Tablet: 2-up; last card spans full width (last-of-type — Alpine <template> may sit in the DOM). */
 @media (min-width: 768px) and (max-width: 1023px) {
   .edu-grid { grid-template-columns: repeat(2, 1fr); }
   .edu-row:last-of-type { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  /* Desktop: 3 education entries map cleanly onto a 3-up row, so the section uses the full width
-     instead of leaving the right half of each full-width row empty. Each becomes a vertical card
-     (logo → year → school → degree); below 1024px they stay stacked horizontal rows. */
   .edu-grid { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
   .edu-row.glass-card {
     height: 100%;
@@ -513,18 +442,9 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
     justify-items: start;
     gap: 0.85rem;
   }
-  /* margin-top:auto pins the place to the card bottom so all three align even when a degree wraps
-     to two lines (the cards are equal-height via align-items:stretch). */
   .edu-row .edu-place { display: inline-flex; margin-top: auto; align-self: flex-start; }
 }
 
-/* About — cardless again, but unlike the earlier cardless attempt (doc 30), this one carries real
-   visual weight through colored/shadowed key-phrase emphasis instead of shipping with no accent at
-   all — that first attempt read as "empty and unfinished" per redesign-existing-projects' own
-   anti-pattern list specifically because it had neither a card NOR any color. Picked from 3
-   structurally distinct card/cardless options shown together (this, the two-card Cascade with the
-   same color treatment added back, and a single nested double-bezel card) — going cardless was a
-   deliberate choice this time, not a default. */
 #about .shell { position: relative; }
 #about .shell::before {
   content: ""; position: absolute; inset: -8% -4% auto; height: 70%; z-index: 0; pointer-events: none;
@@ -546,9 +466,7 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   text-shadow: 0 1px 0 rgba(255,255,255,.85);
 }
 .about-plain .about-plain__statement {
-  /* Two-class selector, not the bare class alone — .sec h2 (class+element, 0,1,1) already
-     outranked a single-class .about-card__statement rule once before (doc 27); scoping this the
-     same way it was fixed there from the start, rather than waiting to hit the same bug again. */
+  /* Two classes, to outrank `.sec h2`. */
   max-width: 44rem;
   font-size: 1.65rem; font-weight: 380; line-height: 1.4; letter-spacing: -0.01em;
   color: var(--ink);
@@ -562,20 +480,12 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   gap: 1.5rem;
   margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.5rem;
 }
-/* Below 1024px (phone AND tablet widths) the label+socials block and the "My work" button are each
-   narrow enough to sit on one row with space-between, which reads as two islands stranded at
-   opposite edges with a big dead gap in the middle — not a balanced/symmetric wrap. Stacking removes
-   the lopsided gap; centering both keeps it visually consistent with the rest of the mobile/tablet
-   layout. Desktop (≥1024px) is wide enough that the same space-between reads as a deliberate
-   label-left/action-right layout instead, so it's left alone there. */
 @media (max-width: 1023px) {
   .about-card__footer { flex-direction: column; align-items: center; gap: 1.25rem; text-align: center; }
   .about-card__footer > div { display: flex; flex-direction: column; align-items: center; }
   .about-card__footer .flex { justify-content: center; }
 }
 .about-card__label { font-size: 0.875rem; color: rgba(17,17,17,.45); }
-/* Shared "logo badge" recipe with .exp-group__logo below — same white-gradient tile + inset
-   top-highlight, parameterized by size/border/shadow-tint per call site via --logo-badge-shadow. */
 .edu-row__logo, .exp-group__logo {
   flex: none; display: grid; place-items: center;
   border-radius: 0.85rem;
@@ -614,9 +524,6 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.45));
   box-shadow: inset 0 1px 0 rgba(255,255,255,1), 0 1px 5px -2px rgba(17,17,17,.16);
 }
-/* Small inline glyph shared by the location/tenure meta badges (edu-row__place, exp-group__loc,
-   exp-group__tenure-badge) — subtler than .exp-row__type-icon, sized to sit inline with 0.7-0.8rem
-   label text without dominating it. */
 .meta-icon {
   display: inline-grid; place-items: center;
   width: 0.88rem; height: 0.88rem; flex: none;
@@ -624,9 +531,6 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   transition: transform 0.4s var(--ease-liquid), opacity 0.3s var(--ease-glass);
 }
 .meta-icon .ui-icon { width: 0.72rem; height: 0.72rem; }
-/* Hover/focus on whichever parent already owns the interaction (card, link, or popover trigger)
-   gives its meta-icon a small liquid pop — consistent with the site's other icon-on-hover tiles
-   (.exp-row__icon, .edu-row__logo) instead of a static glyph. */
 @media (hover: hover) and (pointer: fine) {
   .edu-row.glass-card:hover .meta-icon,
   .exp-group__link:hover .meta-icon,
@@ -664,21 +568,11 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
 
 .sec { position: relative; }
 
-/* Below-fold sections skip initial layout/paint until they scroll near the viewport — cuts
-   main-thread render work + speeds first paint. `contain-intrinsic-size` values are REAL measured
-   heights (headless-Chrome CDP, desktop 1440px + mobile 390px, collapsed/default accordion state; re-measured in doc 56 after the
-   uniform-spacing change — `node scripts/section-heights.ts`; the numbers include each section's --sec-bleed padding) —
-   a wrong placeholder size here is a CLS regression, so these must be re-measured if the underlying
-   content changes materially. `content-visibility: auto` only affects rendering while off-screen;
-   once a section scrolls near the viewport it renders normally regardless of this placeholder,
-   including any user-expanded accordion rows in #experience. Hero (#home) is intentionally excluded
-   — it holds the LCP element and must never be skip-rendered. */
+/* Off-screen sections skip rendering. The sizes are measured heights (`node scripts/section-heights.ts`); a wrong one causes layout shift. Never add #home: it holds the LCP element. */
 #about        { content-visibility: auto; contain-intrinsic-size: auto 794px; }
 #services     { content-visibility: auto; contain-intrinsic-size: auto 714px; }
 #experience   { content-visibility: auto; contain-intrinsic-size: auto 1628px; }
-/* #skills excluded — height changes from pill FLIP reflow + mobile "View more"; placeholder
-   caused a size swap that read as a jump for Editorial / Stats below. Near the fold anyway. */
-/* #editorial excluded — sits directly below Skills; same reflow jump as #skills. */
+/* #skills and #editorial are excluded: the pill reflow changes their height. */
 #education    { content-visibility: auto; contain-intrinsic-size: auto 582px; }
 #stats        { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 @media (max-width: 640px) {
@@ -697,9 +591,6 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   .stats-grid { grid-template-columns: repeat(4, 1fr); }
 }
 
-/* Per-section Tahoe tints — drive each section's eyebrow / icon-chip / hairline / hover via --tint.
-   Hero (#home) uses the default azure --primary. --tint = light hue for fills, --tint-deep = readable ink.
-   Education now owns mint/green (was sharing teal with About) for more distinct section colour. */
 #about { --tint: var(--c-rose); --tint-deep: #c4214f; }
 #services { --tint: var(--accent); --tint-deep: var(--accent-dark); }
 #experience { --tint: var(--c-blue); --tint-deep: #1f63ad; }
@@ -722,22 +613,15 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   border-top: 2px solid var(--tint);
 }
 
-/* Experience: one large panel — a restrained hue wash so the whole area reads as tinted glass while
-   keeping the dense role text crisp. */
 #experience .glass-panel {
   background: color-mix(in srgb, var(--glass-bg-strong) 88%, #fff);
 }
 #experience .glass-panel::before {
-  /* Single cheap linear wash (no radial / no in-gradient color-mix): this pseudo repaints on every
-     frame of the accordion expand, so keeping it a light one-layer gradient cuts that cost while the
-     blue tint identity stays. */
   background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 9%, transparent), transparent 60%);
 }
 #experience .glass-panel[data-ci] {
   border-top-color: color-mix(in srgb, var(--tint) 72%, var(--line));
 }
-/* Skills: per-category cards each wear their own hue boldly — a clear colour signature per card
-   (Languages azure, Frameworks teal, Data violet, Platform copper, AI cyan) instead of near-white. */
 #skills .glass-panel {
   background: color-mix(in srgb, var(--glass-bg-strong) 84%, #fff);
 }
@@ -770,9 +654,7 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
   font-size: clamp(1.0625rem, 1.65vw, 1.25rem);
   font-weight: 500;
   letter-spacing: -0.012em;
-  /* rgba alpha .64 -> .74: confirmed via live Lighthouse color-contrast audit that #services/#skills
-     rendered at 4.35:1 against their light backdrop, just under the 4.5:1 WCAG AA minimum for this
-     font size — a small darkening clears it without changing the tinted-muted read. */
+  /* .74 is the lightest that passes AA (4.5:1) here. */
   color: color-mix(in srgb, var(--tint-deep) 26%, rgba(17,17,17,.74));
   max-width: 48ch;
   margin-top: 0.65rem;
@@ -787,8 +669,6 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
 @media (min-width: 900px) {
   .sec-sub--nowrap { max-width: none; white-space: nowrap; }
 }
-/* Leading tinted glass badge on each section subtitle — small shiny coin in the section's own hue,
-   same recipe family as .icon-chip so it reads as part of the liquid-glass system. Springs on hover. */
 .sec-sub__icon {
   flex: none;
   display: inline-grid; place-items: center;
@@ -824,7 +704,6 @@ code, kbd, pre, samp { font-family: var(--font-mono); }
     0 1px 2px rgba(17,17,17,.06);
 }
 
-/* Hero surname — solid copper (gradient-text is an AI tell; emphasis via colour + weight, not a gradient) */
 .grad {
   color: var(--accent);
   -webkit-text-fill-color: var(--accent);
@@ -840,10 +719,8 @@ img { display: block; max-width: 100%; height: auto; }
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
 
+h1, h2, .nav-overlay__item { font-family: var(--font-title); word-spacing: 0.06em; }
 h1, h2, h3, h4 { text-shadow: var(--text-sh); text-wrap: balance; }
-/* Section headings read slightly more embossed than sub-headings — one extra soft, diffuse layer
-   for depth (text-shadow only, no filter/backdrop-filter — renders identically and cheaply on
-   every browser/OS, unlike blur-based "glow" text effects which vary or are unsupported). */
 h2 { text-shadow: var(--text-sh), 0 10px 26px rgba(17,17,17,.07); }
 p, .exp-row__desc, .service-row__desc, .hero-card__title, .loader__tagline { text-wrap: pretty; }
 .eyebrow, .hero-rating__text, .hero-card__caption, .hero-partners__label,
@@ -852,13 +729,7 @@ p, .exp-row__desc, .service-row__desc, .hero-card__title, .loader__tagline { tex
   text-shadow: var(--text-sh-sm);
 }
 
-
 .eyebrow {
-  /* align-items: flex-start (not center) — the hero eyebrow text wraps to 2 lines on narrow phones
-     (e.g. "Staff Software Engineer · Dhaka, Bangladesh" at 390px), and center-aligning a flex row
-     centers the short dot item against the FULL 2-line block height, leaving it floating between
-     the lines instead of beside the first word. flex-start pins it to the top of the line box; the
-     dot's own margin-top nudges it down from the line-box top to the text's visual cap-height. */
   display: inline-flex; align-items: flex-start; gap: 0.55rem;
   font-size: max(11px, 0.72rem); font-weight: 700; letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -878,9 +749,6 @@ p, .exp-row__desc, .service-row__desc, .hero-card__title, .loader__tagline { tex
   -webkit-font-smoothing: antialiased;
 }
 #home .eyebrow-dot { background: var(--beige); }
-/* over the portrait — beat the #home id specificity so the white on-dark state still wins */
-#home .hero__copy--on-dark .eyebrow { color: rgba(255,255,255,.88); }
-#home .hero__copy--on-dark .eyebrow-dot { background: rgba(255,255,255,.7); }
 
 .social-link {
   display: grid; place-items: center;
@@ -949,7 +817,6 @@ p, .exp-row__desc, .service-row__desc, .hero-card__title, .loader__tagline { tex
 }
 @media (prefers-reduced-motion: reduce) { .loader::before { animation: none; } }
 .loader > * { position: relative; z-index: 1; }
-/* Tahoe frosted glass splash card — sits on the already-blurred loader (no extra backdrop-filter → PageSpeed-safe) */
 .loader__panel {
   display: flex; flex-direction: column; align-items: center; gap: 2.5rem;
   padding: 3rem 2.75rem;
@@ -1064,15 +931,11 @@ html.is-loading .site-header {
   pointer-events: none;
 }
 .site-header { position: fixed; inset-inline: 0; top: 0; z-index: 50; padding-block: 1rem; }
-.site-header.is-ready { animation: headerIn 0.85s var(--ease-spring) 0.15s both; }
+.site-header.is-ready { animation: headerIn 0.85s var(--ease-spring) 0.15s backwards; }
+/* `backwards`, not `both`: a kept opacity animation makes the header its own backdrop and the glass stops blurring the page. */
 @keyframes headerIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
 
-/* Progressive blur at the viewport edges (doc 63): ONE fixed, non-scrolling, pointer-transparent strip per
-   edge — a single blur radius whose strength is faded out by an alpha mask, so content blurs gradually as
-   it slides under the header (top) and the page bottom (bottom). Fixed chrome only, per the DESIGN.md
-   backdrop-filter rule. Hidden (opacity 0 → no backdrop work) until the page is scrolled; the top strip
-   keys off the header pill's existing .is-scrolled state, the bottom strip off scroll-driven animation
-   (unsupported browsers simply never show it). */
+/* Edge blur (doc 63): one fixed strip per edge, off until the page is scrolled. */
 @supports ((-webkit-backdrop-filter: none) or (backdrop-filter: none)) {
   .site-header::before {
     content: ""; position: absolute; inset: 0 0 auto 0; z-index: -1; pointer-events: none;
@@ -1083,56 +946,37 @@ html.is-loading .site-header {
     opacity: 0; transition: opacity 0.45s var(--ease-glass);
   }
   .site-header:has(.glass-pill.is-scrolled)::before { opacity: 1; }
+  /* Mouse only: phone browsers draw their own edge under a floating toolbar, and this band would end in a hard line above it. */
   @supports (animation-timeline: scroll()) {
-    html::after {
+    @media (hover: hover) and (pointer: fine) { html::after {
       content: ""; position: fixed; inset: auto 0 0 0; z-index: 20; pointer-events: none; height: 4.5rem;
       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
       -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 100%);
       mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 100%);
       opacity: 0; animation: edgeBlurBottom linear both; animation-timeline: scroll(root block);
-    }
+    } }
     @keyframes edgeBlurBottom { 0%, 2% { opacity: 0; } 5%, 93% { opacity: 1; } 99%, 100% { opacity: 0; } }
   }
 }
 
-/* macOS Tahoe "Liquid Glass" nav pill: real backdrop refraction (blur + saturate + brightness) so
-   whatever scrolls behind it reads as lensed glass, a gradient-border rim for the specular edge, and
-   a denser/lifted state once it floats over page content (.is-scrolled). */
 .glass-pill {
   position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
   min-width: 0;
   padding: 0.8rem 0.6rem 0.8rem 1.35rem; border-radius: var(--radius-pill);
-  /* macOS Tahoe dock read: CLEAR glass, not a milky bar — a light white wash over one constant
-     Dock-grade blur, so whatever sits behind visibly refracts through with boosted saturation.
-     The blur radius is IDENTICAL in base and .is-scrolled (blur can't transition — any radius
-     difference lands as an instant pop right as scrolling starts, the opposite of liquid). The
-     entire scroll cross is carried by fill/shadow on --ease-liquid instead: the glass visibly
-     densifies and lifts, dock-condensing-over-wallpaper style, with zero blur snap. No solid
-     border (per request); the soft ::before sheen + inset highlights carry the glass edge. */
-  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.16));
-  /* GPU-cheap radius: 50px re-samples + re-blurs the full page behind this fixed header on every
-     scroll frame — the single largest steady-state paint cost on the site. 18px still reads as
-     clear refractive glass (boosted saturation carries the "liquid" look) at a fraction of the
-     compositing cost, and the element stays on its own layer via transform: translateZ(0) below. */
+  /* Blur must be identical here and in .is-scrolled: backdrop-filter cannot transition, a difference pops. */
+  background: var(--bar);
+  /* 18px: a larger radius re-blurs the page on every scroll frame. */
   backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
   border: 0;
-  box-shadow:
-    0 10px 32px -14px rgba(17,17,17,.14),
-    0 2px 6px rgba(17,17,17,.04),
-    inset 0 1px 1px rgba(255,255,255,.85),
-    inset 0 -10px 22px -16px rgba(17,17,17,.14);
+  box-shadow: var(--bar-deep), var(--bar-float);
   transform: translateZ(0);
   transition: background 0.6s var(--ease-liquid), box-shadow 0.6s var(--ease-liquid);
 }
-/* Lensed gradient-border rim — the signature liquid-glass edge (bright top-left, wrapping round),
-   tuned toward the Dock's crisper edge: a touch more opaque at the highlight, more presence overall. */
 .glass-pill::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: 0;
-  background: linear-gradient(135deg,
-    rgba(255,255,255,.98) 0%, rgba(255,255,255,.42) 26%,
-    rgba(255,255,255,.08) 52%, rgba(255,255,255,.55) 100%);
+  background: var(--rim-light);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
@@ -1140,21 +984,17 @@ html.is-loading .site-header {
 }
 .glass-pill::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
-  background: linear-gradient(180deg, var(--glass-sheen) 0%, transparent 42%, transparent 100%);
+  background: radial-gradient(60% 120% at 14% -30%, rgba(255,255,255,.95), transparent 70%);
   opacity: 0.5; mix-blend-mode: soft-light;
 }
 .glass-pill > * { position: relative; z-index: 1; }
 /* Floating over content: denser glass + deeper lift, like the Tahoe dock rising off the wallpaper. */
 .glass-pill.is-scrolled {
-  background: linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.44));
-  /* SAME radius as base — the blur must never step (see note above). */
+  background: linear-gradient(160deg, rgba(255,255,255,.74), rgba(255,255,255,.52) 55%, rgba(255,255,255,.7));
+  /* Same radius as the base rule. */
   backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
-  box-shadow:
-    0 22px 54px -16px rgba(17,17,17,.26),
-    0 4px 12px rgba(17,17,17,.08),
-    inset 0 1px 1px rgba(255,255,255,.96),
-    inset 0 -10px 24px -15px rgba(17,17,17,.18);
+  box-shadow: var(--bar-deep), 0 2px 4px rgba(24,30,56,.08), 0 28px 56px -26px rgba(24,30,56,.5);
 }
 /* Scrolled dock rim reads crisper — the specular edge brightens as the frost thickens. */
 .glass-pill.is-scrolled::before { opacity: 1; }
@@ -1177,31 +1017,19 @@ html.is-loading .site-header {
 }
 .brand-btn .brand-bismillah {
   display: block; height: 100%; width: auto; max-width: 100%;
-  /* No shadow on the image itself — the shine is the SVG metallic gradient; the sheen (below)
-     animates the light, and the ambient/hover glow lives on the wrapper so it isn't clipped by
-     the image's own tight bounding box. */
 }
 @media (prefers-reduced-motion: no-preference) {
   .brand-btn .brand-bismillah { animation: bismSheen 5.5s ease-in-out infinite; }
 }
-/* drop-shadow() dropped from the animated stop — it's a real blur+alpha pass, not a cheap filter
-   primitive, and this keyframe loops continuously in the fixed header. brightness()/saturate() alone
-   read almost identically (both are lightweight value remaps) at a fraction of the paint cost. The
-   drop-shadow glow still appears on hover/focus below — a discrete, interaction-only state change,
-   not a continuous loop. */
+/* No drop-shadow() in this endless loop: too costly in fixed chrome. */
 @keyframes bismSheen {
   0%, 100% { filter: brightness(1) saturate(1.02); }
   50%      { filter: brightness(1.26) saturate(1.2); }
 }
-/* Hover: a brighter, more saturated glow layered on top of the ambient sheen — the calligraphy's
-   metallic gradient catches more "light" the way real engraved copper would under a lamp. */
 .brand-btn:hover .brand-bismillah,
 .brand-btn:focus-visible .brand-bismillah {
   filter: brightness(1.34) saturate(1.4) drop-shadow(0 2px 12px color-mix(in srgb, var(--accent) 60%, transparent));
 }
-/* Specular sweep — a bright highlight glides across, masked to the calligraphy's own silhouette
-   (not a rectangle) so it reads as light glinting off engraved metal rather than a generic shine
-   bar. mask-image on the same SVG source clips the sweep to exactly the drawn strokes. */
 .brand-bismillah-wrap::after {
   content: "";
   position: absolute; inset: 0; pointer-events: none;
@@ -1222,9 +1050,6 @@ html.is-loading .site-header {
 .brand-btn:hover .brand-bismillah-wrap::after,
 .brand-btn:focus-visible .brand-bismillah-wrap::after { animation-duration: 1.8s; }
 
-/* English-meaning tooltip — origin-aware (scales from its trigger, not the viewport center; see
-   the emil-design-eng skill's popover guidance), positioned below since the header sits at the very
-   top of the viewport (a tooltip above would run off-screen). */
 .brand-tooltip {
   position: absolute; top: calc(100% + 0.65rem); left: 0; z-index: 30;
   transform-origin: top left;
@@ -1235,17 +1060,9 @@ html.is-loading .site-header {
   padding: 0.5rem 0.85rem; border-radius: 0.6rem;
   box-shadow: 0 12px 28px -10px rgba(17,17,17,.4), inset 0 1px 0 rgba(255,255,255,.08);
   opacity: 0;
-  /* Materializing pop (skiper43 read) — opacity + scale/translate spring only. A clip-path wipe was
-     tried here and pulled in this session, but it clipped part of the text after the reveal
-     completed even with left/right insets at exactly 0 (a real clip-path + ancestor-transform
-     rendering interaction — .brand-btn carries its own hover scale — not worth chasing further for a
-     decorative reveal detail). Confirmed via clip-path:none that the plain opacity/transform spring
-     alone renders the full text correctly with no regression. */
+  /* No clip-path wipe: it cuts off glyphs once the reveal ends. */
   transition: opacity 0.18s ease, transform 0.3s var(--ease-spring);
 }
-/* Callout tail — a rotated square straddling the panel's top edge, same fill + a matching corner of
-   shadow, replacing the old flat CSS-border-triangle for a more premium "speech bubble" read that
-   carries real depth instead of a razor-flat wedge. */
 .brand-tooltip::before {
   content: ""; position: absolute; top: -0.3rem; left: 1.1rem; z-index: -1;
   width: 0.62rem; height: 0.62rem; border-radius: 0.14rem;
@@ -1257,9 +1074,8 @@ html.is-loading .site-header {
 .brand-btn:focus-visible .brand-tooltip {
   opacity: 1; transform: translateY(0) scale(1);
 }
+@media (max-width: 359px) { .brand-tooltip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .brand-tooltip { transition: opacity 0.2s ease; } }
-/* Shared tooltip text shine — one metallic sweep when the tooltip opens (not a loop). `color` is the
-   fallback for browsers without background-clip:text support. */
 .tooltip-shine {
   display: inline-block;
   background-repeat: no-repeat; background-size: 240% 100%; background-position: 0% 0;
@@ -1281,23 +1097,16 @@ html.is-loading .site-header {
     animation: tooltipShineSweep 1.45s var(--ease-glass) 0.2s 1 forwards;
   }
 }
-/* Dark-bg variant (brand-tooltip: white text on near-black) — warm gold highlight sweeping through,
-   engraved-metal read matching the header calligraphy's own sheen treatment. */
 .brand-tooltip .tooltip-shine {
   color: #fff;
   background-image: linear-gradient(100deg, #fff 28%, #ffe9c8 50%, #fff 72%);
 }
-/* Light-bg variant (popover labels + partner-orb tips: dark ink on white) — copper accent highlight,
-   ties the shine into the site's one locked accent color instead of a generic white glint. */
 .popover__label.tooltip-shine,
 .partner-orb__tip .tooltip-shine {
   color: var(--ink);
   background-image: linear-gradient(100deg, var(--ink) 28%, var(--accent-bright) 50%, var(--ink) 72%);
 }
 
-/* Primary nav with a sliding "liquid" pill (see setupNavPill in app.js). The pill sits BEHIND the
-   buttons (z-0) and glides via its own CSS transition on transform/width — JS only writes the
-   --pill-* custom props. Buttons stay crisp on top (z-1). */
 .nav-desktop { position: relative; display: none; align-items: center; gap: 0.15rem; font-size: 0.98rem; font-weight: 500; min-width: 0; flex-shrink: 1; }
 @media (min-width: 1024px) { .nav-desktop { display: flex; } }
 @media (min-width: 1024px) and (max-width: 1279px) {
@@ -1308,62 +1117,24 @@ html.is-loading .site-header {
 @media (min-width: 1024px) {
   .menu-btn { display: none; }
 }
-/* iOS 26 Music-app tab lens: a CLEAR glass capsule (not an opaque tinted chip) — bright specular
-   rim, light glassy fill with a whisper of copper so it stays on-brand, riding on the frosted dock.
-   Faux-glass fill (no nested backdrop-filter: it would rasterize a second live blur inside the
-   already-blurred header for near-zero visual gain on a flat frosted background). */
-.nav-desktop__pill {
-  position: absolute; top: 50%; left: 0; z-index: 0; overflow: hidden;
-  height: var(--pill-h, 2rem); width: var(--pill-w, 0);
-  transform: translate(var(--pill-x, 0), -50%);
-  border-radius: var(--radius-pill);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 7%, rgba(255,255,255,.8)),
-    color-mix(in srgb, var(--accent) 5%, rgba(255,255,255,.42)));
-  border: 0;
-  box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.95),
-    inset 0 -6px 12px -8px color-mix(in srgb, var(--accent) 28%, transparent),
-    0 3px 10px -2px rgba(17,17,17,.14),
-    0 1px 3px rgba(17,17,17,.07);
-  opacity: var(--pill-o, 0);
-  pointer-events: none;
-  /* Liquid morph: position and width overshoot on a "back-out" curve (slightly staggered
-     durations) before settling, so the lens reads as a fluid glass droplet stretching toward the
-     destination rather than a rigid slide — same idea as iOS's tab-bar indicator. */
-  transition: transform 0.5s var(--ease-liquid), width 0.66s var(--ease-liquid),
-    opacity 0.3s ease, box-shadow 0.35s var(--ease-glass);
+/* The lens behind a row of tabs; position and size come from tabLens.ts. */
+.nav-desktop__pill, .editorial-tabs__lens {
+  position: absolute; top: 0; left: 0; z-index: 0; overflow: hidden;
+  width: 0; height: 2rem; opacity: 0; pointer-events: none;
+  background: var(--drop); box-shadow: var(--thumb);
+  transition: opacity 0.3s ease, scale 0.28s var(--ease-glass);
 }
-.nav-desktop:hover .nav-desktop__pill,
-.nav-desktop:focus-within .nav-desktop__pill {
-  box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.98),
-    inset 0 -6px 12px -8px color-mix(in srgb, var(--accent) 36%, transparent),
-    0 5px 16px -2px rgba(17,17,17,.18),
-    0 1px 3px rgba(17,17,17,.08);
+.nav-desktop__pill::after, .editorial-tabs__lens::after {
+  content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: var(--rim-light);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
 }
-.nav-desktop__pill::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(125deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.16) 30%, transparent 54%);
-  opacity: 0.72;
-}
-.nav-desktop:hover .nav-desktop__pill::before { opacity: 1; }
-/* Music-app touch physics — motion-gated. While the lens is mid-flight between buttons it squashes
-   like a sliding droplet (the transform transition's overshoot then springs it back on arrival);
-   while a button is held down the lens inflates under the press and springs back on release.
-   Both classes are toggled by setupNavPill() in app.js; transform-only, compositor-safe. */
+.nav-desktop__pill { border-radius: var(--radius-pill); }
 @media (prefers-reduced-motion: no-preference) {
-  .nav-desktop.is-traveling .nav-desktop__pill {
-    transform: translate(var(--pill-x, 0), -50%) scaleY(0.82);
-  }
-  .nav-desktop.is-pressing .nav-desktop__pill {
-    transform: translate(var(--pill-x, 0), -50%) scale(1.07);
-    box-shadow:
-      inset 0 1px 1px rgba(255,255,255,1),
-      inset 0 -6px 14px -8px color-mix(in srgb, var(--accent) 42%, transparent),
-      0 7px 20px -2px rgba(17,17,17,.22),
-      0 1px 3px rgba(17,17,17,.09);
-  }
+  .nav-desktop.is-pressing .nav-desktop__pill { scale: 1.05; }
+  .editorial-tabs.is-pressing .editorial-tabs__lens { scale: 1.03; }
 }
 .nav-desktop button {
   position: relative; z-index: 1;
@@ -1383,7 +1154,6 @@ html.is-loading .site-header {
 .nav-desktop button:hover .ui-icon { opacity: 0.9; }
 .nav-desktop button:hover .ui-icon { transform: scale(1.15); }
 @media (prefers-reduced-motion: reduce) {
-  .nav-desktop__pill { transition: opacity 0.3s ease; }
   .nav-desktop button .ui-icon { transition: opacity var(--dur-mid) ease; }
 }
 
@@ -1391,23 +1161,13 @@ html.is-loading .site-header {
 .clock-chip { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: rgba(17,17,17,.6); white-space: nowrap; }
 .clock-time { font-variant-numeric: tabular-nums; font-weight: 500; color: #111; }
 .clock-sep { color: rgba(17,17,17,.3); }
-/* Phones: the larger clock face + type would push the date onto extra lines and crowd the pill —
-   drop the date (keep the analog face + digital time) so the header stays a clean single row. */
 @media (max-width: 640px) {
   .clock-sep, .clock-date { display: none; }
-  /* Tapped-open (zoomed) clock grows leftward over the brand mark on a narrow pill — fade the brand
-     out for the moment it's open so nothing is covered; it returns when the clock closes. */
   .brand-btn { transition: opacity 0.25s var(--ease-glass); }
   .site-header.clock-zoomed .brand-btn { opacity: 0; pointer-events: none; }
 }
 
-/* Live analog clock — an extremely frosted "liquid glass" disc (heavy backdrop-blur; allowed here
-   because the navbar is fixed chrome) with understated graphite hands + a slate second hand. Hover
-   grows from the RIGHT edge (transform-origin) so the enlarged face expands left/up/down and never
-   covers the digital time text sitting to its right. Cardinal tick marks fade in on hover only, to
-   help read the hour/minute at the bigger size without cluttering the resting state. The second
-   hand's animation-delay is set once on load (never re-touched), so its 60s linear sweep runs on its
-   own compositor timeline with zero JS-driven correction jumps — a genuinely seamless glide. */
+/* Analog clock. The second hand's delay is set once and never touched, so its sweep never jumps. It grows from the right edge to keep the time readable. */
 .clock-face {
   --hand: #2a2f38;          /* charcoal hour/minute hands */
   --hand-second: #5b6472;   /* slate second hand — understated, no bright color */
@@ -1427,11 +1187,6 @@ html.is-loading .site-header {
   transform-origin: 50% 50%;
   transition: transform 0.35s var(--ease-glass), box-shadow 0.35s var(--ease-glass);
 }
-/* Radial "glass orb" highlight, not the shared diagonal icon-chip gloss — a directional linear band
-   reads as a lopsided/non-circular cue on a disc (the eye interprets the asymmetric light/shadow as
-   an uneven edge even though the geometry underneath is a mathematically perfect circle, confirmed
-   via computed width===height at every breakpoint). A radial highlight positioned like a light
-   source hitting a sphere reinforces roundness instead of fighting it. */
 .clock-face::before {
   content: "";
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
@@ -1439,9 +1194,6 @@ html.is-loading .site-header {
   opacity: 0.85;
   transition: opacity 0.35s var(--ease-glass);
 }
-/* Enlarged state — desktop reveals it on :hover; touch devices toggle it by tapping the face
-   (.is-zoomed, set in motion.js) so the "hover" grow works on mobile too. Grows from the right edge
-   so the bigger face expands left/up/down and never covers the time text to its right. */
 .clock-face.is-zoomed {
   transform-origin: 100% 50%;
   transform: scale(2.1);
@@ -1452,8 +1204,6 @@ html.is-loading .site-header {
 .clock-face.is-zoomed::before { opacity: 1; }
 .clock-face.is-zoomed .clock-tick { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
-  /* Hover trigger is the analog face itself, not the whole .clock-chip (which also wraps the
-     digital time/date text) — hovering the date shouldn't pop the clock open. */
   .clock-face:hover {
     transform-origin: 100% 50%;   /* grow away from the clock-time text to the right */
     transform: scale(2.1);
@@ -1468,8 +1218,6 @@ html.is-loading .site-header {
   position: absolute; left: 50%; bottom: 50%;
   transform-origin: 50% 100%;
   width: 1.4px; height: 42%; margin-left: -0.7px;
-  /* spans center→edge like a hand, but only the outer segment is painted, so it reads as a short
-     rim mark rather than a spoke through the pivot */
   background: linear-gradient(to top, transparent 0%, transparent 76%, rgba(42,47,56,.55) 80%, rgba(42,47,56,.55) 100%);
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -1523,16 +1271,10 @@ html.is-loading .site-header {
   .clock-tick { transition: none; }
 }
 
-/* Same shiny-tile recipe as .icon-chip/.nav-desktop__pill (gradient + border + layered shadow +
-   diagonal gloss), black base with a copper edge/glow and copper bars on interaction — "copper,
-   black, and other theme colors" combined in one control rather than flat single-tone black. */
 .menu-btn {
   position: relative; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center;
-  /* FIXED (not min-) width + flex:none so the header "Menu" button and the overlay "Close" button —
-     which have different label + icon widths — render as the exact same box. Equal box + matched
-     right edge (see .nav-overlay__close) means Close lands perfectly over Menu when the drawer opens.
-     Sized to fit "Close" snugly; content is centered, so left/right space stays symmetric. */
+  /* Fixed width: "Menu" and "Close" must be the same box, so one lands exactly over the other. */
   width: 5.75rem; flex: none;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,.15));
   background: linear-gradient(145deg, #2b2b2b, #060606);
@@ -1541,8 +1283,6 @@ html.is-loading .site-header {
     inset 0 1px 0 rgba(255,255,255,.14),
     0 6px 18px -3px rgba(17,17,17,.4),
     0 3px 12px -5px color-mix(in srgb, var(--accent) 55%, transparent);
-  /* transform included so the whole control squishes on press with the same liquid overshoot as the
-     iOS 26 music-app dock buttons (see .menu-btn.is-pressed). */
   transition: box-shadow 0.35s var(--ease-glass), border-color 0.35s var(--ease-glass), transform 0.42s var(--ease-liquid);
 }
 .menu-btn.is-pressed { transform: scale(0.93); }
@@ -1568,10 +1308,7 @@ html.is-loading .site-header {
 .menu-btn:hover .menu-btn__bar,
 .menu-btn:focus-visible .menu-btn__bar,
 .menu-btn[aria-expanded="true"] .menu-btn__bar { background: var(--accent-bright); }
-/* iOS 26 "Liquid Glass" touch feedback — a soft light blob blooms from the exact touch/press point
-   (--tx/--ty, set by motion.js on pointerdown) and springs back out on release. Transform+opacity
-   only, positioned via a real element (both ::before and ::after on .menu-btn are already spoken
-   for — gloss sheen and the 44px invisible tap-target hit-area, respectively). */
+/* A real element: both pseudo-elements of .menu-btn are taken. */
 .menu-btn__ripple {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
   background: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%),
@@ -1579,8 +1316,6 @@ html.is-loading .site-header {
   opacity: 0; transform: scale(0.5);
   transition: opacity 0.5s var(--ease-glass), transform 0.55s var(--ease-liquid);
 }
-/* No hover glow — the cursor-following copper highlight was removed by request; the ripple now only
-   blooms on an actual press (touch/click) below. */
 .menu-btn.is-pressed .menu-btn__ripple {
   opacity: 1; transform: scale(1.35);
   transition-duration: 0.12s;
@@ -1588,14 +1323,8 @@ html.is-loading .site-header {
 @media (prefers-reduced-motion: reduce) {
   .menu-btn__ripple { transition: none; opacity: 0 !important; }
 }
-/* Direct-child combinator, not a bare descendant selector: this must only style the one wrapper
-   span, not the .menu-btn__icon/.menu-btn__bar spans nested inside it below (a bare `.menu-btn
-   span` matched those too, inflating each 1.5px bar into a full padded flex box). */
-/* :not(.menu-btn__ripple) is load-bearing: a bare `.menu-btn > span` (0,1,1) also matched the ripple
-   span and — outranking `.menu-btn__ripple` (0,1,0) — forced it position:relative, so the ripple
-   became an in-flow flex item eating half the width and shoving the label off-centre. Excluding it
-   leaves the ripple absolutely-positioned and the label wrapper as the only flex item, so flex:1 +
-   the button's justify-content:center land the icon+label dead-centre for both "Menu" and "Close". */
+/* Direct child only: the icon bars are spans too. */
+/* The :not() keeps the ripple out of the flex flow. */
 .menu-btn > span:not(.menu-btn__ripple) {
   position: relative; z-index: 2;
   flex: 1 1 auto; width: 100%;
@@ -1603,9 +1332,6 @@ html.is-loading .site-header {
   padding: 0.48rem 0.72rem; font-size: max(11px, 0.6875rem); font-weight: 500;
   text-transform: uppercase; letter-spacing: 0.045em; color: #fff;
 }
-/* Hamburger-to-X morph — 3 plain bars instead of a single SVG (CSS can't interpolate between two
-   path shapes), keyed off :aria-expanded the same way the experience accordion already keys its
-   own open state off an ARIA attribute rather than an ad-hoc class. */
 .menu-btn__icon {
   display: inline-flex; flex-direction: column; justify-content: center; gap: 0.2rem;
   width: 0.85rem; height: 0.7rem;
@@ -1613,8 +1339,6 @@ html.is-loading .site-header {
 .menu-btn__bar {
   display: block; height: 1.5px; width: 100%; border-radius: 1px;
   background: currentColor;
-  /* --ease-liquid (the same overshoot the nav's sliding pill indicator uses) so the hamburger-to-X
-     morph reads as a springy liquid shift rather than a flat mechanical rotate. */
   transition: transform 0.4s var(--ease-liquid), opacity 0.25s var(--ease-glass);
 }
 .menu-btn[aria-expanded="true"] .menu-btn__bar:nth-child(1) { transform: translateY(4.3px) rotate(45deg); }
@@ -1632,12 +1356,7 @@ html.is-loading .site-header {
     radial-gradient(38rem 30rem at 88% -8%, rgba(255,214,164,.16), transparent 62%),
     linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0) 38%),
     linear-gradient(160deg, var(--hero-from) 0%, var(--hero-to) 100%);
-  /* Fixed, not min-height: the "Inter Fallback" metric-override isn't pixel-perfect, so when real
-     Inter swaps in (font-display: optional can still swap on a cached/fast repeat load), the H1's
-     rendered height nudges by a few px. With min-height, that growth resizes .hero itself, and
-     everything absolute+inset:0 inside it (incl. the full-bleed #heroCanvas) visibly shifts with it —
-     measured as a reproducible ~0.43 CLS hit tied to "Web font loaded" across many Lighthouse runs.
-     A fixed height + the existing overflow:hidden absorbs that sub-pixel text growth invisibly. */
+  /* Fixed, not min-height: a font swap would resize the hero and shift its canvas (CLS). */
   height: 100dvh;
 }
 @media (max-width: 1023px) {
@@ -1653,13 +1372,7 @@ html.is-loading .site-header {
   position: absolute; inset: 0; z-index: 2;
   pointer-events: none;
 }
-/* --hero-spatial-x/y: pointer-driven depth layer (iOS-style spatial parallax, motion.js's
-   heroSpatial()), composed into the SAME transform as the scroll-linked --hero-liquid-y instead of
-   fighting it — Motion One's animate() writes a competing inline style.transform on elements that
-   already own a CSS transform rule, silently overriding it (the exact class of cascade bug this
-   codebase has hit repeatedly elsewhere), so this element is deliberately driven by custom
-   properties only. Both default to 0px, so desktop-without-motion/mobile/reduced-motion (which
-   never set them) render byte-identical to the plain scroll transform. */
+/* Driven by custom properties only: an inline transform would override this one. */
 .hero__backdrop-liquid {
   position: absolute; inset: 0;
   pointer-events: auto;
@@ -1711,8 +1424,7 @@ html.is-loading .site-header {
     translate3d(0, var(--glow-parallax-y, 0px), 0);
   pointer-events: none;
   opacity: 0; transition: opacity 0.6s ease; filter: blur(10px);
-  /* Same fix as body::before/.hero__wm above — blurred + frequently transform-updated by the scroll
-     parallax settle loop, was missing the compositor-layer hint. */
+  /* Own layer: moved on every scroll frame. */
   will-change: transform;
 }
 /* watermark stays opacity:0 — decorative; fade-in was late LCP */
@@ -1722,12 +1434,10 @@ html.is-loading .site-header {
   font-weight: 700; line-height: 1; letter-spacing: 0.06em;
   font-size: clamp(3rem, 10vw, 8rem); /* kept modest so hero H1 remains LCP */
   color: color-mix(in srgb, var(--ink) 4%, transparent);
-  /* Paint immediately — delayed fade was re-recording LCP as SANIYAT and driving CLS */
+  /* No fade: it delays LCP. */
   opacity: 0.55;
   transform: translate3d(0, var(--wm-parallax-y, 0px), 0);
-  /* Same fix as body::before above: this large watermark text was missing a compositor-layer hint,
-     so every scroll-driven --wm-parallax-y write forced glyph re-rasterization instead of a cheap
-     transform move — confirmed via performance trace as a top-3 scroll-jank contributor. */
+  /* Own layer: moved on every scroll frame. */
   will-change: transform;
 }
 [data-parallax] {
@@ -1751,9 +1461,6 @@ html.is-loading .site-header {
 /* Tablet: real 2-col hero (between phone stack and desktop proportions). */
 @media (min-width: 768px) and (max-width: 1023px) {
   .hero__grid {
-    /* Ratio nudged 1.15/.85 -> 1.1/.9 and gap widened 2.25rem -> 2.75rem: at this exact band the copy
-       column and hero-card read visually tight (confirmed via live screenshot, though bounding-box
-       math showed no hard overlap) — a touch more room on both axes without changing the hero's look. */
     grid-template-columns: 1.1fr .9fr;
     gap: 2.75rem;
     align-items: end;
@@ -1811,9 +1518,6 @@ html.is-loading .site-header {
 @media (min-width: 1024px) { .hero__aside { align-items: flex-end; } }
 
 .hero-rating { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-/* No max-width cap — the credentials line reads as one line on phone/tablet/desktop; the
-   hero__copy column (36-42rem) is already comfortably wide enough, the old 22ch cap was forcing an
-   unnecessary 3-line wrap on desktop. */
 .hero-rating__text {
   font-size: 0.875rem; font-weight: 500;
   color: color-mix(in srgb, var(--primary-deep) 65%, var(--ink));
@@ -1831,15 +1535,11 @@ html.is-loading .site-header {
   color: var(--ink);
   stroke-width: 2.25;
 }
-/* Opposite-contrast pairing for a light-surface button: dark circle + white glyph, mirroring
-   .pill-btn-dark's white circle + dark glyph so the two hero CTAs read as an inverted pair. */
 .pill-btn__icon--dark {
   background: linear-gradient(145deg, #2b2b2b, #060606);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 1px 3px rgba(17,17,17,.3);
 }
 .pill-btn__icon--dark .ui-icon { color: #fff; }
-/* Kinetic coin — nudges toward the direction of travel on hover ("internal kinetic tension"),
-   reset on press so the whole button reads as one solid unit while held down. */
 .pill-btn-dark:hover .pill-btn__icon,
 .pill-btn-glass:hover .pill-btn__icon,
 .pill-btn-outline:hover .pill-btn__icon {
@@ -1850,8 +1550,7 @@ html.is-loading .site-header {
 .pill-btn-outline:active .pill-btn__icon {
   transform: translateX(1px) scale(0.96);
 }
-/* Both CTAs below add the icon-chip "shiny tile" gloss via ::after (not ::before — .beam already
-   claims that pseudo-element for its rotating conic border on these same buttons). */
+/* Gloss goes on ::after: .beam owns ::before. */
 .pill-btn-dark {
   position: relative; overflow: hidden;
   display: inline-flex; align-items: center; gap: var(--control-gap);
@@ -1879,10 +1578,10 @@ html.is-loading .site-header {
   position: relative; overflow: hidden;
   display: inline-flex; align-items: center; gap: var(--control-gap);
   border-radius: var(--btn-radius); font-size: 0.875rem; font-weight: 500;
-  background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.68) 100%);
+  background: var(--drop);
   color: #111; padding: var(--control-pad-y) var(--control-pad-y) var(--control-pad-y) var(--control-pad-x);
   /* Shinier rim: crisp bright inset ring around the whole edge. */
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.7), 0 4px 14px -7px rgba(17,17,17,.14);
+  box-shadow: var(--gleams), var(--thumb);
   transition: transform var(--dur-btn-hover) var(--ease-btn), box-shadow var(--dur-btn-hover) var(--ease-btn), background var(--dur-btn-hover) var(--ease-btn);
 }
 .pill-btn-glass::after {
@@ -1903,17 +1602,10 @@ html.is-loading .site-header {
 .pill-btn-dark:focus-visible, .pill-btn-glass:focus-visible, .pill-btn-outline:focus-visible {
   transform: translateY(-2px) scale(1.03);
 }
-/* Outline pill brought into the shiny-glass family — it shipped as flat Tailwind (no states) while
-   every other control on the site is tinted glass; this closes that gap without a new material. */
 .pill-btn-outline {
-  /* Distinct, aesthetic teal→cyan "aurora glass" — the other CTAs are copper / black / frosted, so
-     this one gets its own hue. --tint pinned to teal so the arrow coin, .beam rim and .sheen sweep
-     all recolour to match instead of the section's copper. Bright rim = the shiny border. */
   --tint: var(--teal);
   position: relative; overflow: hidden;
   border-color: transparent !important;
-  /* Sized to match .pill-btn-dark/.pill-btn-glass exactly (same control-pad-* tokens, same icon
-     coin) instead of the taller symmetric Tailwind default padding it shipped with. */
   padding: var(--control-pad-y) var(--control-pad-y) var(--control-pad-y) var(--control-pad-x) !important;
   background: linear-gradient(135deg,
     color-mix(in srgb, var(--teal) 24%, #fff) 0%,
@@ -1937,8 +1629,6 @@ html.is-loading .site-header {
     0 12px 26px -8px color-mix(in srgb, var(--teal) 50%, transparent);
 }
 .pill-btn-outline:active { transform: translateY(0) scale(0.97); transition-duration: var(--dur-btn-press); }
-/* The outline pill's fill is near-white, so its coin needs its own contrast — tint-tinted ring
-   instead of the flat white .pill-btn__icon (which would nearly disappear on this background). */
 .pill-btn-outline .pill-btn__icon {
   background: linear-gradient(145deg, color-mix(in srgb, var(--tint, var(--accent)) 30%, #fff), color-mix(in srgb, var(--tint, var(--accent)) 12%, #fff));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px color-mix(in srgb, var(--tint, var(--accent)) 25%, transparent);
@@ -1951,15 +1641,7 @@ html.is-loading .site-header {
   line-height: 1.02;
   letter-spacing: -0.03em;
   margin: 0;
-  /* Fixed, not auto: the outer .hero's own fixed-height/overflow:hidden fix (above) only absorbs
-     font-swap growth for its position:absolute children — .hero__grid is in normal flow, so when
-     this h1 (3 name lines) renders a few px taller on "Inter Fallback" -> real "Inter" swap, the
-     grid's align-items:end row recomputes and visibly shifts .hero__aside/.hero-card. Measured via
-     Playwright across 320-1920px: both fonts settle at height ~3.36em per line-set, but real Inter
-     occasionally renders ~3.40em (metric-override isn't pixel-perfect) — reproduced as a live
-     Lighthouse CLS spike (0.17 vs a steady ~0.01) tied to this exact element. 3.42em reserves for
-     the taller case; overflow:hidden absorbs the sub-pixel difference on the shorter case instead
-     of letting either state change the box height.  */
+  /* Fixed, not auto: 3.42em holds the taller of the two fonts, so the swap does not move the hero card (CLS). */
   height: 3.42em;
   overflow: hidden;
 }
@@ -1971,7 +1653,7 @@ html.is-loading .site-header {
 }
 .hero h1 .line-inner {
   display: block;
-  /* Visible from first paint — translateY(110%) hid LCP until loader/Alpine (~4s under mobile throttle). */
+  /* Visible from first paint: hiding it delays LCP. */
   transform: none;
   padding-bottom: 0.02em;
 }
@@ -1983,20 +1665,6 @@ html.is-loading .site-header {
 }
 .hero h1 .accent { color: var(--accent); }
 
-.hero__copy--on-dark .hero h1 .line-inner:not(.grad) {
-  color: #fff;
-  text-shadow:
-    0 2px 20px rgba(0,0,0,.55),
-    0 1px 3px rgba(0,0,0,.6),
-    0 0 24px color-mix(in srgb, var(--primary) 28%, transparent);
-}
-.hero__copy--on-dark .hero h1 .line-inner.grad {
-  color: var(--accent-bright);
-  -webkit-text-fill-color: var(--accent-bright);
-}
-.hero__copy--on-dark .eyebrow { color: rgba(255,255,255,.84); text-shadow: 0 1px 8px rgba(0,0,0,.35); }
-.hero__copy--on-dark .eyebrow-dot { background: rgba(255,255,255,.55); }
-.hero__copy--on-dark .hero-rating__text { color: rgba(255,255,255,.8); text-shadow: 0 1px 8px rgba(0,0,0,.35); }
 
 .hero h1 .line-inner:not(.grad) {
   text-shadow:
@@ -2011,15 +1679,8 @@ html.is-loading .site-header {
     0 2px 10px color-mix(in srgb, var(--accent) 22%, transparent);
   -webkit-font-smoothing: antialiased;
 }
-.hero__copy--on-dark .hero h1 .line-inner.grad {
-  text-shadow:
-    0 2px 12px rgba(0,0,0,.48),
-    0 0 16px color-mix(in srgb, var(--accent-bright) 30%, transparent);
-}
 
-/* Hero name (3 lines: "Mohammad" / "Saniyat" / "Hossain") — first 2 lines stay plain ink; only the
-   surname on line 3 carries the .grad copper-accent treatment. :where() zeroes out the specificity
-   of the :nth-of-type selectors so this can't outrank the on-dark/contrast overrides above. */
+/* Only the third line is copper. */
 .hero h1 :where(.line-wrap:nth-of-type(1)) .line-inner:not(.grad),
 .hero h1 :where(.line-wrap:nth-of-type(2)) .line-inner:not(.grad) {
   color: var(--ink);
@@ -2029,19 +1690,12 @@ html.is-loading .site-header {
 }
 
 .hero-card {
-  /* Faux-frost, not real backdrop-filter: this card scrolls with the page (it isn't fixed/sticky),
-     and backdrop-filter on scrolling content repaints every frame while it's in view — the exact
-     mobile-performance cost this file's own --frost-bg token was already created to avoid ("faux-
-     frost for SCROLLING glass — no backdrop-filter (100/100 on mobile)"). More translucency here
-     instead of a live blur gets the frosted *read* without spending the PageSpeed budget on it. */
+  /* No backdrop-filter: this card scrolls, and a live blur would repaint every frame. */
   position: relative; overflow: hidden;
-  width: 100%; max-width: 22rem; border-radius: 1.35rem;
-  background: linear-gradient(180deg, rgba(255,255,255,.8) 0%, rgba(255,255,255,.52) 100%);
+  width: 100%; max-width: 22rem; --hero-card-radius: calc(1.35rem * var(--smooth)); border-radius: var(--hero-card-radius);
+  background: var(--pane);
   padding: 0.5rem; cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.9),
-    0 0 0 1px rgba(230,229,226,.35),
-    0 18px 46px -10px rgba(17, 17, 17, 0.14);
+  box-shadow: var(--gleams), var(--glass-shadow);
   transition: transform var(--dur-mid) var(--ease-glass), box-shadow var(--dur-mid) var(--ease-glass);
 }
 @media (min-width: 1024px) {
@@ -2052,16 +1706,7 @@ html.is-loading .site-header {
   background: linear-gradient(180deg, var(--glass-sheen) 0%, transparent 24%, transparent 100%);
   opacity: 0.5; mix-blend-mode: soft-light;
 }
-.hero-card__inner { position: relative; z-index: 1; display: flex; gap: 0.5rem; border-radius: 0.9rem; }
-/* Badge + body submerged into one surface — no separate tinted tile, no border/shadow of its own;
-   the icon itself is the only accent, shown large with its own drop-shadow for depth/prominence at
-   rest (standing out of the card like a tree out of its pot), contracting smoothly on hover/focus as
-   a tactile "settle" cue. Nothing is hidden behind hover anymore — the whole card is always fully
-   shown, so there's no separate collapsed/expanded state to keep in sync. Reads --tint/--tint-ink,
-   set per active heroCards item via tintVars() in app.js (:style binding, same technique
-   .partner-orb already uses for --brand) — pinned to one of the site's 3 existing brand hues
-   (accent/primary/teal), never a new color; falls back to the original copper if --tint is ever
-   unset (e.g. before Alpine hydrates). */
+.hero-card__inner { position: relative; z-index: 1; display: flex; gap: 0.5rem; border-radius: calc(var(--hero-card-radius) - 0.5rem); }
 /* Badge tint per hero card (names come from ui.json heroCard.tintNames). */
 .hero-card__badge[data-tint="accent"] { --tint: var(--accent); --tint-ink: var(--accent-bright); }
 .hero-card__badge[data-tint="primary"] { --tint: var(--c-violet); --tint-ink: var(--c-violet); }
@@ -2071,8 +1716,6 @@ html.is-loading .site-header {
   aspect-ratio: 1; width: 6rem; display: grid; place-items: center;
   color: var(--tint-ink, var(--accent-bright));
 }
-/* Soft ambient color bloom behind the icon — a real "spotlight," not just a drop-shadow — so the
-   icon reads as a featured, lit element rather than a flat glyph sitting on the photo. */
 .hero-card__badge::before {
   content: ""; position: absolute; inset: -30%; z-index: 1; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, color-mix(in srgb, var(--tint, var(--accent)) 38%, transparent) 0%, transparent 68%);
@@ -2081,14 +1724,7 @@ html.is-loading .site-header {
 }
 .hero-card:hover .hero-card__badge::before,
 .hero-card:focus-within .hero-card__badge::before { opacity: 0.5; }
-/* Second-stage cascade: the badge pops in a beat after the card itself settles (the layered-stack
-   read carries through into the card's own contents, not just its outer shell). --reveal-delay is
-   set by reveal.js as an inline custom property on .hero-card and inherits down to this descendant.
-   fill-mode: backwards (not both/forwards) — holds the pre-start state so there's no flash before
-   the delay elapses, but releases control once the animation completes instead of holding
-   `transform: none` forever, which would otherwise silently block the badge's own
-   :hover/:focus-within drawer-flip transform (below) after the one-shot entrance finishes. The
-   animation's end state already matches the badge's natural rest style, so releasing is seamless. */
+/* `backwards`, not `both`: a held transform would block the hover transform. */
 .hero-card.is-visible .hero-card__badge {
   animation: heroCardBadgePop 0.42s var(--ease-spring) calc(var(--reveal-delay, 0ms) + 140ms) backwards;
 }
@@ -2109,23 +1745,19 @@ html.is-loading .site-header {
   transform: scale(1.7);
   filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--tint, var(--accent)) 42%, transparent));
 }
-/* Higher specificity than the plain hover rule above so a card-advance click mid-hover still reads
-   as a pulse (a small dip) instead of getting silently outranked and disappearing. */
+/* Outranks the hover rule, so the pulse still shows while hovering. */
 .hero-card__badge-icon.is-pulsing { transform: scale(2.7); }
 .hero-card:hover .hero-card__badge-icon.is-pulsing,
 .hero-card:focus-within .hero-card__badge-icon.is-pulsing { transform: scale(1.55); }
 .hero-card__badge .ui-icon { opacity: 1; }
 .hero-card__body {
-  flex: 1; border-radius: 0.9rem;
+  flex: 1; border-radius: calc(var(--hero-card-radius) - 0.5rem);
   padding: 0.75rem; display: flex; flex-direction: column; justify-content: space-between;
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-card__badge-icon { transition: none; }
 }
-/* Content swap — direction-aware: "next" exits left/enters from the right (matching the arrow
-   icons' own left/right semantics), "prev" mirrors. Driven by cardStep()/_finishSwap() in app.js via
-   direct classList toggles (not Alpine :class, so the double-rAF timing is exact). Transitions only,
-   never @keyframes, so rapid re-clicking retargets smoothly instead of restarting from zero. */
+/* Transitions, not keyframes: fast clicks retarget instead of restarting. */
 .hero-card__swap {
   transition: opacity var(--dur-swap) var(--ease-glass), transform var(--dur-swap) var(--ease-glass);
 }
@@ -2135,9 +1767,6 @@ html.is-loading .site-header {
 .hero-card__swap.is-entering-prev { transform: translateX(-10px); }
 .hero-card__swap.is-swap-instant { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  /* Swap fires on click, not hover, so it needs its own top-level guard — not nested inside the
-     hover-only drawer block below, which is conditioned on desktop pointer capability. Belt and
-     suspenders alongside cardStep()'s own JS early-return. */
   .hero-card__swap, .hero-card__badge-icon { transition: none; }
   .hero-card__swap.is-swapping-next, .hero-card__swap.is-swapping-prev,
   .hero-card__swap.is-entering-next, .hero-card__swap.is-entering-prev { opacity: 1; transform: none; }
@@ -2159,9 +1788,6 @@ html.is-loading .site-header {
 }
 .hero-card__dot.is-active { width: 1rem; background: rgba(17,17,17,.7); }
 .hero-card__nav { display: flex; gap: 0.35rem; }
-/* Prev/next controls — the exact icon-chip shine recipe (was a flat white circle with a plain
-   text "←"/"→" glyph; now a real SVG arrow on the same tinted-glass tile as the badge/services
-   icons), pinned to --accent so it stays on-brand with the rest of the card. */
 .hero-card__arrow {
   width: 1.75rem; height: 1.75rem; display: grid; place-items: center;
   border-radius: var(--radius-pill); color: var(--accent-dark);
@@ -2191,37 +1817,14 @@ html.is-loading .site-header {
     0 3px 12px -2px color-mix(in srgb, var(--accent) 52%, transparent);
 }
 
-/* Collapsed-badge → hover-expand drawer, "genie"-style: the card is clipped down to just the badge's
-   own footprint at rest (right-anchored, flush with the "Worked with" row below), and the body text
-   slides/fades out from behind it on hover — same mechanism as before, but the badge itself stays
-   submerged (no separate tinted tile, matching .hero-card__badge above) both collapsed and open, and
-   the icon's size now runs the OPPOSITE direction from the drawer: big + shadowed while collapsed
-   (it's the only thing visible, so it should read as prominent on its own, "tree out of its pot"),
-   contracting to its normal contained size once the drawer opens and the text takes over as the
-   focus. One shared, slow, unhurried transition drives clip-path/translateX/icon-scale together so
-   open and close feel identical. Desktop/fine-pointer only — touch devices have no hover, so the card
-   stays fully expanded there (unchanged), the safe fallback under reduced-motion and print. Motion is
-   done entirely with `clip-path` (compositor-only, no width/height reflow). Also requires
-   min-width:1024px, not just hover/pointer capability alone — (hover:hover) and (pointer:fine) are
-   about INPUT capability, not viewport width, so a narrow browser window on a real desktop (a mouse,
-   no touch) still matches them. Without this, resizing a desktop browser down to a phone-width
-   viewport left the card permanently in its collapsed rest state (just the badge, on a plain white
-   background — the tint only ever applied on the hover-open state), since nothing there could ever
-   receive a real hover. */
+/* Hover drawer: at rest the card is clipped to its badge. Also needs min-width: a narrow desktop window has a mouse but no room. */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
-  /* .hero-card carries data-reveal="scale" for its page-load entrance animation, and
-     `[data-reveal].is-visible` (specificity 0,2,0) sets its own `transition` — beating a plain
-     `.hero-card` rule (0,1,0) outright, which would silently discard the clip-path transition.
-     `.hero__aside .hero-card[data-reveal]` (0,3,0) decisively outranks it. */
+  /* Outranks `[data-reveal].is-visible`, which would drop the clip-path transition. */
   .hero__aside .hero-card[data-reveal] {
     height: 8rem;
     padding: 0.5rem 0 0.5rem 0.5rem;
     clip-path: inset(1rem 0 1rem calc(100% - 6rem) round 0.9rem);
-    /* Near-opaque frosted tile for ALL drawer states (rest/open/mid-transition). Without a live
-       backdrop blur the card is see-through, and while it's wide mid-close the grayscale hero photo
-       bled through and the icon's copper glow + drop-shadow ghosted against it — reading as a second
-       icon layer during fallback. Keeping the surface opaque means the icon always sits on a clean
-       frosted tile (like a macOS app icon), never on the photo, so nothing ghosts as it collapses. */
+    /* Near-opaque: the photo would ghost through while the drawer closes. */
     background: linear-gradient(180deg, rgba(255,255,255,.96) 0%, rgba(255,255,255,.88) 100%);
     box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--accent) 42%, transparent);
     transition:
@@ -2235,9 +1838,6 @@ html.is-loading .site-header {
   .hero-card__inner { height: 100%; align-items: center; }
   .hero__aside .hero-card[data-reveal]::after { opacity: 0; transition: opacity 0.5s var(--ease-glass); }
   .hero-card__badge {
-    /* Shifted to sit flush at the card's true right edge at rest; returns to its natural
-       left-of-body flex position on hover/focus. Value accounts for the card's max-width, which
-       differs by breakpoint (see the 1024px override below). */
     transform: translateX(15.5rem);
     transition: transform 0.52s var(--ease-smooth);
   }
@@ -2246,29 +1846,14 @@ html.is-loading .site-header {
   }
   .hero-card__body {
     opacity: 0; transform: translateX(-8px);
-    /* CLOSE direction only (the :hover/:focus-within rule below owns the open fade). The badge
-       slides right, in sync with the clip, back across this body's whole area as the card collapses.
-       A *fade* here can't win that race — measured, the body is still painting while the icon is
-       already mid-slide over it, so with faux-frost (no blur to smear it) you see the icon ghosted on
-       top of the still-readable text: two overlapping UIs. So don't fade on close at all — drop the
-       body instantly (opacity 0s). The collapsing pill has no room for the text anyway, and the icon
-       then glides over an empty frosted surface with nothing behind it to overlap. */
+    /* On close the text goes at once: a fade would show under the sliding icon. */
     transition: opacity 0s, transform 0.4s var(--ease-smooth);
   }
-  /* Open state — its own (slower, deliberate) transition, since plain CSS has no separate
-     enter/exit duration otherwise. Faux-frost (opaque tinted gradient), not a live backdrop-filter:
-     see the note on the background below — a hover-time blur layer was hitching the first frame of
-     the reveal. */
   .hero__aside .hero-card[data-reveal]:hover,
   .hero__aside .hero-card[data-reveal]:focus-within {
     padding-right: 0.5rem;
     clip-path: inset(0 0 0 0 round 1.35rem);
-    /* Faux-frost on open too — a live backdrop-filter: blur(32px) here was promoted to a new
-       compositor layer only at hover-start, so the very first frame of the reveal hitched ("stuck")
-       while that blur layer rasterized, then ran smooth once cached. A more-opaque tinted gradient
-       gives the same frosted read over the hero photo with zero layer setup, so the clip-path reveal
-       is smooth from frame one — and it matches the faux-frost the rest of this card already uses by
-       design (see the .hero-card base rule). */
+    /* No live blur on hover: creating its layer hitches the first frame. */
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--tint, var(--accent)) 10%, rgba(255,255,255,.96)) 0%,
       color-mix(in srgb, var(--tint, var(--accent)) 6%, rgba(255,255,255,.86)) 100%);
@@ -2308,17 +1893,11 @@ html.is-loading .site-header {
   text-align: left;
 }
 @media (min-width: 1024px) { .hero-partners__label { text-align: right; } }
-/* min-height reserves the row's footprint before Alpine populates it from the async-loaded JSON
-   (an empty flex container has zero height otherwise) — avoids a layout shift once the 5 partner
-   icons render in. */
+/* Reserves the row before its icons render (CLS). */
 .hero-partners__list { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: flex-start; min-height: 2.35rem; }
 @media (min-width: 1024px) { .hero-partners__list { justify-content: flex-end; } }
 
-/* Partner "dock" icons — a fixed-size, never-shifting row (each icon's own box never changes
-   dimensions, so hovering one can NEVER push its neighbors: that reflow was the source of the
-   jiggle in the old inline-expand version). The company name floats up in a small tooltip bubble
-   above the icon instead, macOS-Dock style — reveals via opacity + a short rise, no layout impact
-   on anything else in the row. */
+/* Icon boxes never change size, so a hover cannot push the neighbours. */
 .partner-orb {
   position: relative;
   display: inline-flex; align-items: center; justify-content: center;
@@ -2368,11 +1947,12 @@ html.is-loading .site-header {
   border: 1px solid rgba(17,17,17,.06);
   box-shadow: 0 10px 24px -8px rgba(17,17,17,.28), inset 0 1px 0 rgba(255,255,255,.9);
   opacity: 0;
-  /* Opacity + scale/translate spring only — clip-path inset wipes clipped glyph edges after the
-     reveal settled (same rendering bug as .brand-tooltip; negative bottom inset fixed the tail but
-     not the text). */
+  /* No clip-path wipe: it cuts off glyphs once the reveal ends. */
   transition: opacity 0.18s ease, transform 0.32s var(--ease-spring);
 }
+/* The last orb sits at the page gutter: keep its label on screen and the tail over the orb. */
+.hero-partners__list > :last-child .partner-orb__tip { translate: -1rem 0; }
+.hero-partners__list > :last-child .partner-orb__tip::after { left: calc(50% + 1rem); }
 /* Callout tail — rotated-square speech-bubble read, replacing the flat border-triangle. */
 .partner-orb__tip::after {
   content: ""; position: absolute; bottom: -0.28rem; left: 50%; z-index: -1;
@@ -2398,10 +1978,6 @@ html.is-loading .site-header {
   .partner-orb, .partner-orb::before, .partner-orb__tip { transition: none; }
 }
 
-
-/* Reveals — slower, softer. Eased on --ease-spring (not the shared --ease-smooth token, which also
-   drives unrelated menu/badge transitions elsewhere) so the scroll-into-view entrance reads with a
-   touch more spring character than a plain decel, without rippling into anything else. */
 [data-reveal] { opacity: 0; transform: translateY(22px); transition: none; }
 [data-reveal].is-visible {
   opacity: 1; transform: none;
@@ -2411,9 +1987,6 @@ html.is-loading .site-header {
 [data-reveal="scale"] { transform: translateY(14px) scale(0.97); }
 [data-reveal="fade"] { transform: none; }
 [data-reveal="fade"].is-visible { transform: none; }
-/* "Stack" reveal (skiper52 read) — the card un-stacks off the hero, not just fades up: a 3D tilt +
-   lift + scale, using .hero__aside's existing perspective:1000px (previously unused scaffolding).
-   transform-origin: bottom center so it reads as pivoting up off a surface rather than sliding. */
 [data-reveal="stack"] {
   transform-origin: bottom center;
   transform: translateY(34px) translateZ(-60px) rotateX(-12deg) scale(0.93);
@@ -2424,11 +1997,6 @@ html.is-loading .site-header {
 /* UI icons — Lucide stroke + Simple Icons social via currentColor */
 .ui-icon {
   display: block; flex: none; width: 1em; height: 1em;
-  /* Universal response base — every icon site-wide gets a cheap transform-only spring by default, so
-     any hover/toggle rule that sets a transform on a .ui-icon (many already do, with their own more
-     specific transition — this is purely a fallback for the ones that don't) animates smoothly
-     instead of snapping. Icons with their own explicit transition (chevron, nav, service-row, etc.)
-     simply override this via normal cascade specificity. */
   transition: transform 0.24s var(--ease-spring);
 }
 .ui-icon--sm { width: 0.8125rem; height: 0.8125rem; }
@@ -2436,8 +2004,6 @@ html.is-loading .site-header {
 .ui-icon--lg { width: 1.2rem; height: 1.2rem; }
 .ui-icon--social { fill: currentColor; stroke: none; }
 .ui-icon--social path { fill: currentColor; stroke: none; }
-/* Chevrons render thin/washed-out at default stroke-width — bolder + very slightly bigger so they
-   read with the same confidence as the rest of the icon set instead of looking like an afterthought. */
 .ui-icon--chevron { width: 0.88em; height: 0.88em; stroke-width: 2; }
 .ui-icon--filled { fill: currentColor; stroke: none; }
 .ui-icon--filled path,
@@ -2488,7 +2054,6 @@ html.is-loading .site-header {
 }
 .icon-chip:hover,
 .icon-chip:focus-within {
-  /* A hover on an icon-only chip previously deepened the shadow but never moved at all. */
   transform: scale(1.08) translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,.82),
@@ -2563,12 +2128,6 @@ html.is-loading .site-header {
   color: rgba(255,255,255,.92);
   opacity: 1;
 }
-/* Menu drawer nav icons — deliberately NOT the .icon-chip glossy-tile treatment used everywhere
-   else: a small colorful badge next to text set at clamp(2.25rem, 6vw, 3.75rem) read as a
-   disconnected, bolted-on afterthought (wrong scale, wrong material — a busy gradient chip next to
-   flat ghost-white type). Ghost-outline instead, sized to actually sit alongside the text scale, at
-   rest just a dim suggestion of the glyph — lights up to a bright copper glow in lockstep with the
-   label's own hover treatment below, so icon+text read as one responding unit, not badge+caption. */
 .nav-overlay__icon {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   color: rgba(255,255,255,.3);
@@ -2593,17 +2152,10 @@ html.is-loading .site-header {
 .pill-btn__icon { color: #fff; }
 .ui-icon--on-ink { color: #fff; opacity: .92; }
 /* Blur reveal — Spell UI-inspired word animation */
-/* Safari-smooth de-blur: NEVER animate `filter` — WebKit re-runs the blur shader every frame while
-   the radius changes, which no amount of layer promotion fixes. Instead each word carries a STATIC
-   pre-blurred copy (.brw__blur, painted once) stacked over the sharp text; the reveal crossfades the
-   blur copy out and slides the word up using ONLY opacity + transform, both compositor-only, so it's
-   genuinely smooth in every browser by construction. The sharp text stays in flow (sizes the box);
-   the blur copy is an absolutely-positioned aria-hidden overlay. */
+/* Never animate filter: each word crossfades a static pre-blurred copy (opacity and transform only). */
 .blur-reveal__word {
   display: inline-block; position: relative;
   opacity: 0;
-  /* 14px, not 10px: paired with blur-reveal.js's longer per-word duration, a touch more travel
-     distance reads as a graceful glide-and-settle rather than a near-instant snap into place. */
   transform: translateY(14px);
   transition:
     opacity var(--blur-dur, 0.5s) var(--ease-word),
@@ -2621,23 +2173,15 @@ html.is-loading .site-header {
 }
 .blur-reveal.is-visible .brw__blur { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  /* blur-reveal.js always builds word-spans (needed so highlight coloring applies under reduced
-     motion too, not just the fade-in) — this makes them appear instantly with no transition. */
+  /* Reduced motion: the words appear at once. */
   .blur-reveal__word, .brw__blur { transition: none; }
   .brw__blur { display: none; }
 }
-/* Keyword emphasis — weight only, no color and no shadow. Picked after two rounds of colored-text
-   treatments (a shadow-on-color emboss+glow, then inline chip badges) were both rejected; this is
-   the most disciplined reading of "one locked accent" — the phrase stands out purely through
-   contrast against the surrounding lighter body weight, nothing else competes with the ink color. */
 .blur-reveal__word--hl {
   color: var(--ink); font-weight: 800;
 }
 
 /* Create band — parent stagger, one transition path (no animation/transition fight) */
-/* Single row at every width, incl. phones — was column-stacked (one tile per row) below 640px,
-   which read as 4 separate full-width buttons instead of the "Code · Ship · Scale" band it is on
-   larger screens. Sized down instead so all 4 keep fitting one line. */
 .create-band { display: flex; flex-direction: row; gap: 0.5rem; padding-block: 2.25rem; }
 @media (min-width: 640px) { .create-band { gap: 1rem; padding-block: 3.25rem; } }
 .create-band__tile {
@@ -2674,11 +2218,6 @@ html.is-loading .site-header {
   .create-band__tile .icon-chip--md .ui-icon { width: 0.78rem; height: 0.78rem; }
   .create-band__tile--dark .create-band__arrow-ico { width: 1.35rem; height: 1.35rem; }
 }
-/* "Code · Ship · [→] · Scale" — each tile a distinct brand hue (violet code → copper ship → ink →
-   teal scale) instead of one accent + two flat neutrals, with an embossed text-shadow for depth.
-   Code uses --c-violet specifically, not --primary — --primary now aliases --accent (copper) for
-   the sitewide single-accent system, and Code sitting right next to the copper Ship tile needs its
-   own distinct hue or the two tiles silently become the same color. */
 .create-band__tile { position: relative; overflow: hidden; }
 .create-band__tile::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -2727,19 +2266,12 @@ html.is-loading .site-header {
     inset 0 1px 0 rgba(255,255,255,.85),
     0 8px 22px -10px color-mix(in srgb, var(--teal) 30%, transparent);
 }
-/* Icon buttons — the exact "What I build" .service-row__icon shiny-tile recipe (shared gloss
-   ::before, gradient + border + layered shadow), just re-tinted per tile so each icon reads in its
-   own tile's hue instead of the section-default tint .icon-chip would otherwise pick up. Ship's
-   icon uses icon-chip--on-dark (translucent white) instead of a tint, since the tile itself is a
-   solid copper fill — a tinted-light chip would barely register against it. */
 .create-band__tile--code .create-band__icon { --tint: var(--c-violet); --tint-deep: #4a48a8; }
 .create-band__tile--scale .create-band__icon { --tint: var(--teal); --tint-deep: var(--teal-deep); }
 .create-band__tile--code.beam { --tint: var(--c-violet); }
 .create-band__tile--accent.beam { --tint: var(--accent); }
 .create-band__tile--dark.beam { --tint: #cfcfcf; }
 .create-band__tile--scale.beam { --tint: var(--teal); }
-/* Icon pops a touch further than the tile's own scale(1.03) so it reads as its own responsive
-   element, not just along for the ride. */
 .create-band__icon { transition: transform 0.4s var(--ease-spring); }
 @media (hover: hover) {
   .create-band[data-stagger].is-visible .create-band__tile:hover .create-band__icon {
@@ -2752,14 +2284,11 @@ html.is-loading .site-header {
   .create-band[data-stagger].is-visible .create-band__tile:hover .create-band__icon { transform: none; }
 }
 
-/* Pipeline-flow modifier — traveling light pulse + floating icons + parallax-folded transforms.
-   Pulse is a background-image sweep (sheen technique) so it never collides with ::after gloss. */
 .create-band--flow.create-band[data-stagger].is-visible .create-band__tile {
   background-repeat: no-repeat;
   background-size: 260% 260%, auto;
   background-position: -40% -40%, 0 0;
 }
-/* Hand ::after to .spec specular — pulse sheen + beam rim replace the old static gloss film. */
 .create-band--flow .create-band__tile.spec::after {
   background: radial-gradient(16rem 16rem at var(--px,50%) var(--py,0%),
               rgba(255,255,255,.32), rgba(255,255,255,0) 62%);
@@ -2844,8 +2373,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   }
 }
 
-/* Editorial — interactive dock/list render immediately (Alpine x-if mounts late; scroll-reveal
-   left filter + article panel at opacity:0 until IO fired, which read as invisible on mobile). */
+/* Visible at once: a scroll reveal left the list blank on mobile. */
 #editorial .editorial-dock,
 #editorial .editorial-stage {
   opacity: 1;
@@ -2940,7 +2468,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .editorial-search__field-icon .ui-icon { width: 0.88rem; height: 0.88rem; }
 .editorial-search__input {
   flex: 1;
-  min-width: 5.5rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -2954,7 +2482,9 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   -webkit-appearance: none;
   appearance: none;
 }
-.editorial-search__input::placeholder { color: rgba(17,17,17,.36); }
+.editorial-search__input::placeholder { color: rgba(17,17,17,.62); }
+/* iOS Safari zooms the page when a focused field is under 16px. */
+@media (pointer: coarse) { .editorial-search__input, .modal-panel input, .modal-panel textarea { font-size: max(16px, 1rem); } }
 .editorial-search__input::-webkit-search-cancel-button,
 .editorial-search__input::-webkit-search-decoration { display: none; }
 .editorial-search__clear {
@@ -2993,15 +2523,10 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   cursor: pointer;
   outline: none;
   color: rgba(17,17,17,.52);
-  background:
-    radial-gradient(120% 90% at 18% 10%, rgba(255,255,255,.5), transparent 56%),
-    linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.1));
+  background: var(--bar);
   backdrop-filter: blur(22px) saturate(200%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(200%) brightness(1.05);
-  border: 1px solid rgba(255,255,255,.62);
-  box-shadow:
-    0 8px 22px -12px rgba(17,17,17,.18),
-    inset 0 1px 1px rgba(255,255,255,.9);
+  box-shadow: var(--gleams), var(--bar-float);
   transition:
     opacity 0.32s var(--ease-glass),
     transform 0.4s var(--ease-liquid),
@@ -3111,7 +2636,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
     var(--glass-highlight);
 }
 .editorial-stage.is-entering {
-  animation: editorialStageIn 0.55s var(--ease-glass) both;
+  animation: editorialStageIn 0.4s var(--ease-glass) both;
 }
 @keyframes editorialStageIn {
   from { opacity: 0.88; transform: translateY(8px); }
@@ -3127,20 +2652,16 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   flex: 0 1 auto;
   width: fit-content;
   max-width: 100%;
-  padding: 0.44rem 0.5rem;
-  border-radius: 1.35rem;
-  background:
-    radial-gradient(120% 90% at 16% 6%, rgba(255,255,255,.5), transparent 54%),
-    radial-gradient(ellipse 95% 120% at 84% 98%, rgba(255,255,255,.16), transparent 52%),
-    linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.08));
+  /* Concentric: a tab's corner is the tray's corner minus the gap between them. */
+  --tray-radius: 1.5rem;
+  --tray-pad: 0.44rem;
+  --tab-radius: calc(var(--tray-radius) - var(--tray-pad));
+  padding: var(--tray-pad);
+  border-radius: var(--tray-radius);
+  background: var(--bar);
   backdrop-filter: blur(26px) saturate(220%) brightness(1.06);
   -webkit-backdrop-filter: blur(26px) saturate(220%) brightness(1.06);
-  border: 1px solid rgba(255,255,255,.68);
-  box-shadow:
-    0 16px 40px -18px rgba(17,17,17,.2),
-    0 4px 14px -6px rgba(17,17,17,.08),
-    inset 0 1px 1.5px rgba(255,255,255,.9),
-    inset 0 0 0 0.5px rgba(255,255,255,.34);
+  box-shadow: var(--gleams), var(--bar-float);
   transform: translateZ(0);
   list-style: none;
   overflow: hidden;
@@ -3186,8 +2707,8 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 }
 @media (max-width: 639px) {
   .editorial-tabs {
+    --tray-pad: 0.34rem;
     gap: 0.24rem;
-    padding: 0.34rem 0.38rem;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
@@ -3232,58 +2753,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
     height: 0.84rem;
   }
 }
-.editorial-tabs__lens {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  overflow: hidden;
-  height: var(--tab-h, 2rem);
-  width: var(--tab-w, 0);
-  transform: translate3d(var(--tab-x, 0), var(--tab-y, 0), 0);
-  border-radius: 1.05rem;
-  opacity: var(--tab-o, 0);
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 32% 26%, rgba(255,255,255,.92), rgba(255,255,255,.34) 42%, transparent 68%),
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--tab-tint, var(--c-blue)) 10%, rgba(255,255,255,.78)),
-      color-mix(in srgb, var(--tab-tint, var(--c-blue)) 6%, rgba(255,255,255,.36)));
-  border: 1px solid rgba(255,255,255,.72);
-  box-shadow:
-    inset 0 1px 1.5px rgba(255,255,255,.98),
-    0 4px 14px -4px color-mix(in srgb, var(--tab-tint, var(--c-blue)) 34%, transparent),
-    0 1px 4px rgba(17,17,17,.1);
-  transition:
-    transform 0.5s var(--ease-liquid),
-    width 0.66s var(--ease-liquid),
-    height 0.5s var(--ease-liquid),
-    opacity 0.3s ease,
-    box-shadow 0.35s var(--ease-glass);
-}
-.editorial-tabs__lens::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.82) 0%, rgba(255,255,255,.18) 38%, transparent 66%);
-  opacity: 0.88;
-}
-.editorial-tabs:hover .editorial-tabs__lens,
-.editorial-tabs:focus-within .editorial-tabs__lens {
-  box-shadow:
-    inset 0 1px 1.5px rgba(255,255,255,.99),
-    0 6px 18px -4px color-mix(in srgb, var(--tab-tint, var(--c-blue)) 40%, transparent),
-    0 2px 6px rgba(17,17,17,.12);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .editorial-tabs.is-traveling .editorial-tabs__lens {
-    transform: translate3d(var(--tab-x, 0), var(--tab-y, 0), 0) scaleY(0.9);
-  }
-  .editorial-tabs.is-pressing .editorial-tabs__lens {
-    transform: translate3d(var(--tab-x, 0), var(--tab-y, 0), 0) scale(1.03);
-  }
-}
+.editorial-tabs__lens { border-radius: var(--tab-radius); }
 .editorial-tabs > .editorial-tabs__btn { position: relative; z-index: 1; }
 .editorial-tabs__btn {
   position: relative;
@@ -3293,7 +2763,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   gap: 0.42rem;
   min-height: 2.43rem;
   padding: 0.44rem 0.72rem;
-  border-radius: 1.05rem;
+  border-radius: var(--tab-radius);
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -3341,12 +2811,11 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .editorial-tabs__btn.is-active .editorial-tabs__count {
   color: var(--tint-deep);
   background: color-mix(in srgb, var(--tint) 20%, #fff);
-  border-color: color-mix(in srgb, var(--tint) 26%, transparent);
 }
 @media (hover: hover) and (pointer: fine) {
   .editorial-tabs__btn:not(.is-active):hover,
   .editorial-tabs__btn:not(.is-active):focus-visible {
-    /* Color-only hover — scale would drift the sliding lens off the button box. */
+    /* Color only: a scale would drift the lens off its tab. */
     color: rgba(17,17,17,.82);
   }
 }
@@ -3364,10 +2833,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
     linear-gradient(145deg,
       color-mix(in srgb, var(--tint) 22%, rgba(255,255,255,.72)),
       color-mix(in srgb, var(--tint) 8%, rgba(255,255,255,.34)));
-  border: 1px solid rgba(255,255,255,.66);
-  box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.88),
-    0 2px 8px -3px color-mix(in srgb, var(--tint) 32%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), 0 2px 8px -3px color-mix(in srgb, var(--tint) 32%, transparent);
   transition: transform 0.35s var(--ease-liquid), box-shadow 0.32s var(--ease-glass);
 }
 .editorial-tabs__icon::before {
@@ -3382,7 +2848,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 }
 .editorial-tabs__btn.is-active .editorial-tabs__icon {
   box-shadow:
-    inset 0 1px 1.5px rgba(255,255,255,.95),
+    inset 0 0 0 1px rgba(255,255,255,.8),
     0 3px 10px -3px color-mix(in srgb, var(--tint) 42%, transparent);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -3409,13 +2875,11 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   text-align: center;
   color: rgba(17,17,17,.46);
   background: rgba(255,255,255,.5);
-  border: 1px solid rgba(255,255,255,.68);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.75);
-  transition: background 0.35s var(--ease-glass), color 0.28s var(--ease-glass), border-color 0.28s var(--ease-glass);
+  transition: background 0.35s var(--ease-glass), color 0.28s var(--ease-glass);
 }
 .editorial-panel {
   overflow: hidden;
-  border-radius: var(--radius-card-sm);
+  border-radius: calc(var(--radius-card) - 0.5rem);   /* concentric with .editorial-stage */
 }
 .editorial-panel[style*="height"] { overflow: hidden; }
 .editorial-list {
@@ -3434,20 +2898,21 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 }
 .editorial-stage.is-exiting .editorial-list {
   opacity: 0;
-  transform: translateY(-10px) scale(0.985);
+  transform: translateY(-6px);
+  transition-duration: 0.12s;
   pointer-events: none;
 }
 .editorial-stage.is-entering .editorial-row {
-  animation: editorialRowIn 0.58s var(--ease-glass) both;
-  animation-delay: calc(var(--row-i, 0) * 52ms + 90ms);
+  animation: editorialRowIn 0.42s var(--ease-glass) both;
+  animation-delay: calc(var(--row-i, 0) * 28ms);
 }
 @keyframes editorialRowIn {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
 .editorial-row:first-child .editorial-row__link {
-  border-top-left-radius: var(--radius-card-sm);
-  border-top-right-radius: var(--radius-card-sm);
+  border-top-left-radius: calc(var(--radius-card) - 0.5rem);
+  border-top-right-radius: calc(var(--radius-card) - 0.5rem);
 }
 .editorial-row:last-child .editorial-row__link {
   border-bottom-left-radius: 0;
@@ -3464,8 +2929,8 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   background:
     radial-gradient(ellipse 120% 80% at 12% 0%, rgba(255,255,255,.42), transparent 58%),
     linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
-  border-bottom-left-radius: var(--radius-card-sm);
-  border-bottom-right-radius: var(--radius-card-sm);
+  border-bottom-left-radius: calc(var(--radius-card) - 0.5rem);
+  border-bottom-right-radius: calc(var(--radius-card) - 0.5rem);
 }
 .editorial-more__copy {
   flex: 1 1 12rem;
@@ -3503,19 +2968,14 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   border-radius: 999px;
   text-decoration: none;
   color: rgba(17,17,17,.78);
-  background:
-    radial-gradient(120% 90% at 18% 10%, rgba(255,255,255,.52), transparent 56%),
-    linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.1));
+  background: var(--bar);
   backdrop-filter: blur(18px) saturate(190%) brightness(1.04);
   -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.04);
-  border: 1px solid rgba(255,255,255,.68);
-  box-shadow:
-    0 8px 22px -14px rgba(17,17,17,.2),
-    inset 0 1px 1px rgba(255,255,255,.92);
+  border: 0;
+  box-shadow: var(--gleams), var(--bar-float);
   transition:
     transform 0.32s var(--ease-liquid),
     box-shadow 0.32s var(--ease-glass),
-    border-color 0.28s var(--ease-glass),
     color 0.24s var(--ease-glass);
 }
 .editorial-more__link::before {
@@ -3620,10 +3080,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   text-decoration: none;
   transition: background 0.35s var(--ease-glass), transform 0.5s var(--ease-glass);
 }
-/* Subtle "glass catching light" tilt — driven by --tilt-x/--tilt-y custom properties written from
-   editorial.js's delegated pointermove handler (never el.style.transform directly), so it can never
-   clobber this same element's own CSS-transitioned transform. Row hover lift/shift already lives on
-   the __body/__icon/__arrow children (see below), never on __link itself — no conflict. */
+/* Tilt is written as --tilt-x/--tilt-y, never as an inline transform. */
 @media (hover: hover) and (pointer: fine) {
   .editorial-row__link {
     transform: perspective(900px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
@@ -3736,10 +3193,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   .editorial-search__clear,
   .editorial-stage,
   .editorial-list { transition: none; animation: none; }
-  .editorial-tabs.is-traveling .editorial-tabs__lens,
-  .editorial-tabs.is-pressing .editorial-tabs__lens {
-    transform: translate3d(var(--tab-x, 0), var(--tab-y, 0), 0);
-  }
   .editorial-stage.is-exiting,
   .editorial-stage.is-entering { transform: none; animation: none; }
   .editorial-list.editorial-list--live .editorial-row { animation: none; }
@@ -3764,7 +3217,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .service-row {
   display: grid; grid-template-columns: auto 1fr auto;
   align-items: center; gap: 0.75rem 1rem;
-  border-radius: var(--radius-card-sm);
+  border-radius: calc(var(--radius-card) - 0.5rem);
   padding: 1.35rem 1.25rem; position: relative;
   transition: background 0.35s var(--ease-glass);
 }
@@ -3778,11 +3231,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,.7),
     0 3px 10px -3px color-mix(in srgb, var(--tint) 42%, transparent);
-  /* Snappier than the old 0.5s ease-glass — that's well past the ~300ms ceiling a hover response
-     should live under before it starts reading as sluggish. transform gets --ease-spring for a
-     dashier scale/slide-in on hover (small bounded tile — the raw spring curve reads fine at this
-     size, unlike the full-card edu-row lift above); box-shadow stays on --ease-tile so the glow
-     doesn't overshoot/flicker. */
   transition: transform 0.28s var(--ease-spring), box-shadow 0.28s var(--ease-tile);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -4011,7 +3459,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   .skills-flat__toggle { display: inline-flex; }
 }
 @media (min-width: 640px) {
-  /* Let JS pin/animate height during pill FLIP reflow; only relax overflow when idle. */
+  /* JS animates the height during a pill reflow; overflow relaxes only when idle. */
   .skills-flat__panel:not([style*="height"]) { overflow: visible; }
 }
 .skills-flat__row {
@@ -4051,10 +3499,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .exp-list { padding: 0.35rem; }
 .exp-list.glass-panel {
   contain: none; overflow: visible;
-  /* This panel resizes every frame of the accordion expand, and WebKit repaints its drop shadow on
-     each resize — the cost scales with the shadow's BLUR radius, so a large soft glass shadow is the
-     expensive part. Use a tight, small-blur lift instead (kept the tinted rim highlight): the panel
-     still reads as raised, but the per-frame shadow repaint is a fraction of the cost. */
+  /* Small-blur shadow: it repaints on every frame of the accordion. */
   box-shadow: 0 5px 14px -9px rgba(24,30,56,.13), var(--glass-highlight);
 }
 .exp-group { padding: 0.35rem 0.35rem 0.5rem; }
@@ -4066,11 +3511,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   display: flex; align-items: center; gap: 0.9rem;
   padding: 0.85rem 1rem 0.65rem;
 }
-/* Logo + name/location wrapped in a real link to the company's site — flex:1/min-width:0 so it
-   still behaves exactly like the plain div it replaced as a flex child of .exp-group__head
-   (the tenure badge stays a separate sibling, outside the link, since it's its own popover
-   trigger). No underline-on-hover (reads as a stray typo-link inside a dense list); the
-   affordance is the logo lifting + the name recoloring to the section tint instead. */
 .exp-group__link {
   display: flex; align-items: center; gap: 0.9rem;
   flex: 1; min-width: 0;
@@ -4138,8 +3578,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-glass);
 }
 .exp-row__icon .ui-icon { width: 1rem; height: 1rem; }
-/* Independent pop on top of the row's own translateX(4px) — otherwise the icon just rides along
-   with the row instead of feeling like its own responsive element. */
 .exp-row:hover .exp-row__icon,
 .exp-row[aria-expanded="true"] .exp-row__icon {
   transform: scale(1.08);
@@ -4253,11 +3691,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .exp-row:hover .exp-row__arrow,
 .exp-row[aria-expanded="true"] .exp-row__arrow { opacity: 1; transform: none; }
 .exp-row__chev { color: var(--tint-deep, var(--accent)); opacity: 1; transition: transform 0.2s var(--ease-spring), opacity 0.2s ease; }
-/* Opening gets its own overshoot transition (a back-out curve with y>1 genuinely rotates past 180deg
-   before settling back — a real bounce, not just an ease) matching the accordion panel's own
-   overshoot-on-open language. Closing falls back to the base rule's flat curve above (CSS transitions
-   use the TARGET state's transition declaration, so removing .is-open reverts to it automatically) —
-   same reasoning as the height animation: a bounce right at close reads as a glitch, not a spring. */
+/* Opens with an overshoot, closes flat. */
 .exp-row__chev.is-open {
   transform: rotate(180deg); opacity: 1;
   transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
@@ -4279,10 +3713,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   padding-top: 0.5rem; font-size: 0.9375rem; color: rgba(17,17,17,.72); line-height: 1.7;
   letter-spacing: -0.006em;
 }
-/* Term/keyword highlight in role summaries + detail bullets (site.experienceHighlights in
-   portfolio.json, matched + wrapped by data.js's highlightExp()) — weight only, no color/shadow,
-   same restrained treatment already settled on for the About statement's own highlighted phrases:
-   emphasis purely from contrast against the surrounding lighter-weight body text. */
 .exp-highlight { font-weight: 650; color: var(--ink); }
 .exp-details__list li {
   display: flex;
@@ -4336,10 +3766,13 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 @media (max-width: 639px) {
   .exp-group__head { flex-wrap: wrap; }
   .exp-group__tenure { width: 100%; padding-left: 3.65rem; }
-  .exp-row__gutter { display: none; }
+  .exp-row__gutter, .exp-row__icon { display: none; }
+  .exp-row { align-items: flex-start; }
+  .exp-row__badges { justify-content: flex-start; }
+  .exp-row__arrow { align-self: flex-start; transform: none; }
   .exp-details__inner { padding-left: 1rem; }
+  .editorial-row__arrow { display: none; }
 }
-
 
 /* Popover — tenure tooltips & reusable triggers */
 .popover { position: relative; display: inline-flex; vertical-align: middle; }
@@ -4362,17 +3795,13 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
     inset 0 1px 0 rgba(255,255,255,.95);
   opacity: 0; visibility: hidden; pointer-events: none;
   transform: translateX(-50%) translateY(4px);
-  /* Opacity + translate spring only — clip-path inset wipes clipped tenure text after reveal
-     (confirmed on .brand-tooltip: inset(0) still truncates glyphs once the animation completes). */
+  /* No clip-path wipe: it cuts off glyphs once the reveal ends. */
   transition: opacity 0.16s ease, transform 0.28s var(--ease-spring), visibility 0.28s;
 }
 .popover__meta {
   font-size: 0.62rem; font-weight: 500; color: rgba(17,17,17,.55);
   letter-spacing: 0.02em; text-transform: uppercase;
 }
-/* Callout tail — rotated-square speech-bubble read, replacing the flat border-triangle. See
-   .brand-tooltip::before for the technique; this one straddles the panel's BOTTOM edge (panel sits
-   above its trigger here) instead of the top. */
 .popover__panel::after {
   content: ""; position: absolute; bottom: -0.3rem; left: 50%; z-index: -1;
   width: 0.6rem; height: 0.6rem; border-radius: 0.14rem;
@@ -4386,16 +3815,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   opacity: 1; visibility: visible; pointer-events: auto;
   transform: translateX(-50%) translateY(0);
 }
-/* z-index:9999 on the panel only wins within its own LOCAL stacking context — an ancestor with
-   position:relative/absolute + its own explicit z-index (not "auto") starts a new one, and the
-   panel's z-index can never climb out of it, however high. .exp-group picks up exactly that from
-   the generic .glass-panel > * elevation rule (position:relative; z-index:1), and .hero__grid
-   carries its own z-index:20 for the hero's layered background — both lower than
-   .site-header's z-index:50, so a popover/tooltip inside either would render *behind* the sticky
-   header once scrolled underneath it (confirmed via elementFromPoint, not assumed). Bumping the
-   stacking-context-creating ancestor itself above the header — only while something inside it is
-   actually being interacted with — fixes it at the source instead of chasing ever-higher z-index
-   values that can never actually escape. */
+/* Lift the whole ancestor above the header: a popover cannot leave its parent's stacking context. */
 .exp-group:has(.popover:hover),
 .exp-group:has(.popover:focus-within),
 .exp-group:has(.popover.is-open) { z-index: 200; }
@@ -4422,7 +3842,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .pill-expand[aria-expanded="true"] .pill-expand__label {
   transition-delay: 0.1s, 0.2s, 0.1s;
 }
-
 
 /* Brand pills — single clipped outset surface (icon + label share one pill) */
 .pill-row { display: flex; flex-wrap: wrap; gap: 0.55rem; }
@@ -4456,18 +3875,11 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 
 .brand-pill {
   --brand: #6b6b6b;
-  --pill-top: #fff;
-  --pill-bot: #f7f6f4;
   position: relative; overflow: hidden; isolation: isolate;
   display: inline-flex; align-items: center;
   border-radius: var(--radius-pill);
   padding: 0.3rem;
   gap: 0;
-  /* Clean glossy glass tile. The brand tint is deliberately LOW (15% / 5%): many tech brand hexes
-     are near-black (Cursor/Express/Copilot) or hot reds (Laravel/Redis/Git), which turn muddy or
-     washed at a heavy tint — kept subtle, the tile stays clean and the colourful logo carries the
-     identity. Shine = a strong diagonal specular streak + a bright inset top-light here, plus a
-     "wet" top catchlight in ::after and the animated sheen in ::before. */
   background:
     linear-gradient(125deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.34) 27%, transparent 52%),
     linear-gradient(160deg, #f0f0f0, #fafafa);
@@ -4492,10 +3904,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
     border-color var(--dur-pill-flip-close) var(--ease-pill-flip);
 }
 .brand-pill--sm { padding: 0.26rem; }
-.brand-pill--stack { --pill-top: #f8fafc; --pill-bot: #eef2f6; }
-.brand-pill--ai { --pill-top: #fffefb; --pill-bot: #f9f7f4; }
-/* Experience stack/AI pills sit in a denser accordion context — a touch smaller than the Skills
-   tiles (which keep the full 2.1rem badge). */
 .brand-pill--stack, .brand-pill--ai { padding: 0.26rem; }
 .brand-pill--stack .brand-pill__badge, .brand-pill--ai .brand-pill__badge { width: 1.72rem; height: 1.72rem; }
 .brand-pill--stack .brand-pill__badge img, .brand-pill--ai .brand-pill__badge img { width: 1.1rem; height: 1.1rem; }
@@ -4513,9 +3921,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .brand-pill:focus-visible::before,
 .brand-pill.is-open::before { transform: translateX(135%); }
 
-/* "Wet glass" top catchlight — a bright curved highlight across the upper edge that reads as a
-   polished/glossy surface. z-index 0 keeps it on the surface, under the icon (badge is z-index 1),
-   and it fades out well before the vertical centre so it never washes the centred logo. */
 .brand-pill::after {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
   background: radial-gradient(115% 78% at 50% -24%, rgba(255,255,255,.78), rgba(255,255,255,.1) 46%, transparent 60%);
@@ -4524,17 +3929,10 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 .brand-pill:hover,
 .brand-pill:focus-visible,
 .brand-pill.is-open {
-  /* Active/open polish is keyed to .is-open (JS-controlled by pillFlip), NOT only :hover — a pill that
-     wraps to a new line loses Chrome's :hover but stays .is-open, so it keeps its full styling. The lift
-     uses `top` (the pill is position:relative) instead of a transform, leaving `transform` entirely to
-     the FLIP so the pill can glide if it wraps. z-index keeps the active pill above sliding neighbours. */
+  /* Keyed to .is-open, not :hover: a pill that wraps loses :hover. Lifted with `top`, transform belongs to the FLIP. */
   z-index: 2;
   top: -2px;
   transition-duration: var(--dur-pill-flip-open);
-  /* Exactly the .icon-chip hover feel: the brand rim brightens and the shadow deepens into a soft
-     brand glow (a lift, no crisp edge — NOT --shadow-outset-hover, whose zero-blur white layer drew
-     the old "bottom border"). Combined with the sheen sweep (::before) this reads as the tile
-     lighting up on hover, like the icon-chips beside the labels. */
   border-color: color-mix(in srgb, var(--brand) 36%, rgba(255,255,255,.35));
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,1),
@@ -4552,8 +3950,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   width: 2.1rem; height: 2.1rem; aspect-ratio: 1;
   display: grid; place-items: center; margin: 0;
   color: var(--brand);
-  /* Transparent — the pill itself is the shiny surface, so the icon merges seamlessly into it with
-     no inner coin, ring or border. */
   background: none;
   border: none;
   box-shadow: none;
@@ -4567,8 +3963,6 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
 }
 .brand-pill--sm .brand-pill__badge img { width: 1.12rem; height: 1.12rem; }
 
-/* Lettermark tiles (no logo image) sit directly on the pill too — a dark-brand glyph on the pill's
-   own brand-tinted surface, so they're just as seamless as the image icons (no separate coin). */
 .brand-pill__mono {
   font-size: 0.74rem; font-weight: 800; line-height: 1;
   color: color-mix(in srgb, var(--brand) 62%, #1c1c1c);
@@ -4587,15 +3981,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   }
 }
 
-/* Icon→label reveal, done IN FLOW so the pill genuinely takes the space its label needs — no absolute
-   overlay painting over the neighbour (which left an overlap + a lingering box-shadow). The label is a
-   grid column that is 0-width when collapsed and full-width when the pill is .is-open. The width flips
-   INSTANTLY (no width transition), so the flex row reflows to its final layout in a single frame; then
-   motion.js' pillFlip() smooths that reflow with FLIP — each sibling is inverted to its old position
-   and glides to its new one over one shared duration, so neighbours slide aside / wrap to the next line
-   smoothly and return cleanly on un-hover, and nothing ever overlaps in the resting state. The label
-   text fades + slides in on top of the already-reserved width. Touch / reduced-motion force the label
-   open in flow (no JS, no motion) below. */
+/* The label opens in flow at once; pillFlip() then glides the neighbours to their new places. */
 .brand-pill__label {
   display: grid;
   grid-template-columns: 0fr;            /* collapsed: label column collapses to zero width */
@@ -4680,9 +4066,7 @@ html.is-idle .create-band--flow.create-band[data-stagger].is-visible .create-ban
   -webkit-backface-visibility: hidden;
 }
 
-/* Touch / no-hover, no touch-pills class (reduced-motion or no-JS): force labels OPEN statically.
-   With html.touch-pills (boot.js), labels stay closed until .is-open via pillTap — grid transition
-   mirrors desktop reveal without FLIP. */
+/* No touch-pills class: labels stay open. With it, pillTap opens them. */
 @media (hover: none), (pointer: coarse) {
   html:not(.touch-pills) .brand-pill__label { grid-template-columns: 1fr; }
   html:not(.touch-pills) .brand-pill__label-in {
@@ -4741,9 +4125,7 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   }
   .brand-pill:hover,
   .brand-pill.is-open { top: 0; }
-  /* Force-open in-flow labels (same as the touch fallback) so reduced-motion users get the readable
-     stack with no animation instead of an icon-only row they can't reveal without motion (pillFlip is
-     gated out by the module-level reduced-motion early return). */
+  /* Reduced motion: labels are always open. */
   .brand-pill__label { grid-template-columns: 1fr; }
   .brand-pill__label-in {
     opacity: 1; transform: none; transition: none;
@@ -4790,9 +4172,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   color: #fff;
   transform: translateX(3px);
 }
-/* Footer rows: real shiny icon-chips (not bare glyphs) — same tile treatment as the Services/
-   Code-Ship-Scale icons elsewhere, just at --sm scale. transform (not width/height) on hover keeps
-   this GPU-only. */
 .site-footer li a:hover .icon-chip,
 .site-footer li button:hover .icon-chip {
   transform: scale(1.08);
@@ -4807,7 +4186,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 }
 .site-footer__links { color: rgba(255,255,255,.8); }
 .site-footer__meta { color: rgba(255,255,255,.72); }
-/* Footer CTA — on stacked layouts the glass pill stretches full width; pin the arrow coin to the right. */
 .site-footer__cta {
   align-self: stretch;
   justify-content: space-between;
@@ -4834,18 +4212,9 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   filter: drop-shadow(0 1px 8px color-mix(in srgb, var(--accent-bright) 42%, transparent));
 }
 /* Nav overlay */
-/* Asymmetric open/close (deliberate open, snappier close) — same convention the hero-card
-   hover-drawer already uses. CSS transitions throughout (not @keyframes): a rapid open/close/open
-   (Escape mid-transition, fast re-click) retargets smoothly instead of restarting from zero. */
 .nav-overlay {
   position: fixed; inset: 0; z-index: 115;
   display: flex; flex-direction: column; color: #fff;
-  /* Frosted Liquid Glass: translucent ink tint (not opaque) so the section you were on shows
-     through, blurred + saturated — same backdrop-filter mechanism .modal-backdrop already ships,
-     just a deeper blur since this covers the full viewport instead of sitting on a white panel.
-     The tint alpha alone (no blur) is still dark enough to keep white nav text legible as a
-     graceful no-backdrop-filter fallback. Radial highlight is a second background layer, not a
-     pseudo-element, so it can't collide with or need z-index above the nav items/close button. */
   background:
     radial-gradient(120% 55% at 50% -8%, rgba(255,255,255,.12), transparent 60%),
     color-mix(in srgb, var(--ink) 76%, transparent);
@@ -4868,10 +4237,7 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 .nav-overlay__item[aria-expanded="true"] {
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
-/* Per-item stagger entrance, delay driven by --stagger-i (set inline via Alpine :style in the
-   x-for loop — same custom-property idiom .partner-orb already uses for --brand). Rest state above
-   keeps opacity/transform transition at 0s so closing snaps the item back instantly with no visible
-   reverse-stagger — only the overlay's own opacity fade is visible on close. */
+/* Stagger by --stagger-i on open; closing snaps back. */
 .nav-overlay.is-open .nav-overlay__item {
   opacity: 1; transform: none;
   transition: color 0.3s, text-shadow 0.35s var(--ease-glass),
@@ -4893,13 +4259,8 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 .nav-overlay__gutter {
   flex: none; min-width: 2rem;
 }
-/* Same control as the header's .menu-btn (identical size/shape/black+copper glass recipe) — reusing
-   the class instead of a bespoke ghost-outline button so the open/close pair reads as one control
-   that morphs in place, not two different buttons. .nav-overlay__close itself only carries the
-   positioning row context now (it sits in the overlay's own top bar, not the fixed header). */
 
 /* Modal */
-/* Closed modal must not participate in layout (Alpine may leave it in DOM) */
 .modal-backdrop:not(.is-open) { display: none !important; }
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 110;
@@ -4912,21 +4273,12 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 .modal-panel {
   position: relative; width: 100%; max-width: 32rem; overflow: hidden;
   border-radius: var(--radius-card); padding: 1.5rem;
-  /* Liquid glass, same recipe as the outage dialog: a translucent fill, with the conic specular rim drawn by ::after
-     (a masked 1px ring, so it never shows through the fill). The page behind is already blurred by .modal-backdrop —
-     a panel-level backdrop-filter would only see that backdrop, so none is added. */
-  border: 1px solid transparent;
-  background: linear-gradient(155deg, rgba(255,255,255,.82), rgba(255,255,255,.64));
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.9),
-    inset 0 0 26px rgba(255,255,255,.28),
-    0 30px 70px -20px rgba(24,30,56,.3),
-    0 6px 18px rgba(24,30,56,.1);
+  border: 0;
+  background: linear-gradient(165deg, rgba(255,255,255,.86), rgba(255,255,255,.7) 46%, rgba(255,255,255,.82));
+  box-shadow: var(--gleams), 0 2px 6px rgba(24,30,56,.1), 0 44px 90px -34px rgba(24,30,56,.5);
   transform: translateY(28px); transition: transform 0.45s var(--ease-spring);
 }
 .modal-backdrop.is-open .modal-panel { transform: none; }
-/* Phones: the dialog becomes a bottom sheet — attached to the bottom edge, large top corners, a grabber, the
-   home-indicator inset respected, and a taller slide-up. Scrolls inside itself when the form outgrows the screen. */
 @media (max-width: 639.98px) {
   .modal-backdrop { padding: 0; }
   .modal-panel {
@@ -4946,15 +4298,13 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 @media (prefers-reduced-motion: reduce) {
   .modal-panel { transition: none; transform: none; }
 }
-/* Shiny-tile gloss, same recipe as .icon-chip/.menu-btn — a light glass surface reads flatter
-   without it once every other control on the page has the treatment. */
 .modal-panel::before {
   content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
   background: linear-gradient(125deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.25) 22%, transparent 46%);
   opacity: 0.8;
 }
 .modal-panel > * { position: relative; z-index: 1; }
-/* Conic specular rim: bright at the lit top-left and bottom-right, tint-fringed either side, faint between. */
+/* Specular rim. */
 .modal-panel::after {
   content: ""; position: absolute; inset: 0; z-index: 3; padding: 1px; border-radius: inherit; pointer-events: none;
   background: conic-gradient(from 0deg at 50% 50%,
@@ -4967,12 +4317,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
-/* macOS-style title bar: close control at left, small centered title, thin divider beneath — the
-   heading/form content starts fresh below it on its own line instead of sharing space with a
-   floating button (the old .modal-close was absolutely positioned over the top of .modal-header,
-   which is exactly what kept colliding with the title text at various widths). Bleeds to the
-   panel's own edges via negative margins; .modal-panel's overflow:hidden + border-radius clips it
-   back to the panel's rounded corners so it still reads as one continuous surface. */
 .modal-titlebar {
   display: flex; align-items: center; justify-content: center; position: relative;
   height: 3.75rem; margin: -1.5rem -1.5rem 1.25rem; padding-inline: 1.5rem;
@@ -4983,11 +4327,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.005em;
   color: rgba(17,17,17,.62);
 }
-/* Black + copper glass recipe (same as .menu-btn/.back-to-top), not a literal macOS red dot — the
-   red circle read as an off-brand borrowed pattern rather than this site's own control language.
-   Vertically centred in the titlebar strip via top/bottom:0 + margin-block:auto (not a transform, so
-   the hover rotate stays clean) so it lines up exactly with the centred titlebar label; left inset
-   matches the panel's 1.5rem edge. Carries a crisp Lucide stroke `x` icon (was a thin ✕ text glyph). */
 .modal-titlebar > .modal-close {
   position: absolute; left: 1.5rem; top: 0; bottom: 0; margin-block: auto; z-index: 2;
   width: 2rem; height: 2rem;
@@ -5033,8 +4372,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 14%, transparent), 0 4px 14px -6px rgba(17,17,17,.18);
 }
 .modal-field:focus-within label { color: var(--tint-deep); }
-/* Spring underline — draws in from center on focus, a livelier focus indicator than the flat
-   border-color fade alone. transform-only (scaleX), GPU-cheap regardless of field count. */
 .modal-field::after {
   content: ""; position: absolute; left: 1rem; right: 1rem; bottom: -0.15rem; height: 2px;
   border-radius: 2px; background: var(--tint);
@@ -5043,14 +4380,11 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   pointer-events: none;
 }
 .modal-field:focus-within::after { transform: scaleX(1); }
-/* Contact submit error (shown only if the POST to /api/contact fails). */
 .modal-error {
   margin: -0.25rem 0 0.15rem;
   font-size: 0.82rem; font-weight: 500;
   color: color-mix(in srgb, var(--c-rose) 62%, #7a1020);
 }
-/* Alpine x-transition classes — was a hard x-show pop/vanish with zero transition; now slides+fades
-   in on a spring, drops flat on the way out (errors should feel dismissed, not bounced). */
 .modal-error-enter { transition: opacity 0.32s var(--ease-spring), transform 0.32s var(--ease-spring); }
 .modal-error-enter-start { opacity: 0; transform: translateY(-4px); }
 .modal-error-enter-end { opacity: 1; transform: translateY(0); }
@@ -5061,10 +4395,7 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   .modal-error-enter, .modal-error-leave { transition: opacity 0.15s linear; }
   .modal-error-enter-start, .modal-error-leave-end { transform: none; }
 }
-/* Footer row: stacked on narrow modals (the disclaimer + pill button used to share one row via
-   Tailwind's flex utilities and would wrap the button's own text mid-word once the row got tight —
-   e.g. "Send" / "request" on 2 lines inside a pill). Row layout only once there's room for both
-   comfortably; the button never wraps its own label regardless of breakpoint. */
+/* Stacked when narrow, so the button label never wraps. */
 .modal-footer-row {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.85rem;
 }
@@ -5074,8 +4405,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
   .modal-footer-row .pill-btn { align-self: auto; }
 }
 
-/* Under-construction state (site.contactModal.underConstruction.enabled): the form is frosted out
-   and a glass notice + mail CTA floats over it. Toggle off → .is-uc absent + panel not rendered. */
 .modal-form-wrap { position: relative; }
 .modal-form-wrap.is-uc .modal-form {
   filter: blur(5px);
@@ -5100,9 +4429,6 @@ html.touch-pills .brand-pill.is-open .brand-pill__label { grid-template-columns:
 .uc-panel__msg { max-width: 21rem; font-size: 0.85rem; line-height: 1.5; color: rgba(17,17,17,.62); }
 .uc-panel__cta { margin-top: 0.35rem; }
 
-/* Floating scroll-to-top — same black+copper glass-tile recipe as .menu-btn, circular, icon-only.
-   Toggled via Alpine (.is-visible) past a scroll threshold; also hidden whenever scroll-lock is
-   active so it never fights the menu/modal overlays for attention while they're open. */
 .back-to-top {
   position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 105;
   display: inline-flex; align-items: center; justify-content: center;
@@ -5151,25 +4477,12 @@ body.scroll-lock .back-to-top { opacity: 0; pointer-events: none; }
 
 /* Utilities */
 .icon { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; }
-/* !important: must beat body's own overflow-x rule and any other layout rule regardless of load
-   order — this is toggled from JS whenever a modal/menu opens, so it has to win unconditionally.
-   html.scroll-lock keeps plain overflow:hidden (nothing to restore at that level). body.scroll-lock
-   additionally gets position:fixed + width:100% — app.js pairs this with an inline `top` offset
-   (negative current scrollY) so the body appears not to move at all, and explicitly restores real
-   scroll position on unlock. Plain overflow:hidden alone (the previous approach) silently reset
-   scrollTop to 0 in Chromium the instant it was applied, with no way to recover the position. */
+/* !important: must win over body's overflow rules. JS sets an inline `top` to hold the scroll position. */
 .scroll-lock { overflow: hidden !important; height: 100%; }
-body.scroll-lock { position: fixed; width: 100%; }
+/* height auto: a 100% tall, shifted body would clip the page behind the dialog glass. */
+body.scroll-lock { position: fixed; width: 100%; height: auto; }
 
-/* Below 1024px there's no room for the desktop's side-by-side text/photo split, so the photo
-   becomes a full-bleed backdrop behind the text instead — same "text overlaid on the image" idea as
-   desktop, just without the 38/62 column split. (This used to instead push the photo out of
-   .hero's normal flex flow into a short band AFTER all the text/card/partners content — so on a
-   real phone you had to scroll past the whole hero before the photo ever came into view. Letting it
-   fall back to the base `.hero__backdrop { position:absolute; inset:0 }` rule here restores it as an
-   immediately-visible backdrop, matching desktop.) setupHeroContrast() in app.js already samples the
-   image directly under the H1 to flip text to its on-dark variant when needed — that logic is
-   geometry-driven, not breakpoint-specific, so it keeps working unchanged. */
+/* Below 1024px the photo is a full-bleed backdrop behind the text. */
 @media (max-width: 1023px) {
   .hero__backdrop-liquid { touch-action: pan-y; }
   .hero__backdrop-liquid img { object-position: 50% 20%; }
@@ -5184,9 +4497,14 @@ body.scroll-lock { position: fixed; width: 100%; }
     gap: 1.5rem;
     padding-block: clamp(6.25rem, 12vw, 7rem) 1.25rem;
   }
-  /* Middle-aligned on mobile — the desktop left-aligned column reads off-center once there's no
-     photo alongside it to balance the composition. */
   .hero__copy { align-items: center; text-align: center; }
+  /* The copy sits on the portrait here, so it carries its own light pool. */
+  .hero__copy::before {
+    content: ""; position: absolute; z-index: -1; inset: -1.25rem; border-radius: 3rem; pointer-events: none;
+    background: rgba(242,244,248,.76); filter: blur(1.25rem);
+  }
+  #home .eyebrow { color: color-mix(in srgb, var(--beige) 50%, var(--ink)); }
+  .hero-partners__label { color: var(--ink); }
   .eyebrow { justify-content: center; }
   .hero-rating { justify-content: center; }
   .hero__actions { justify-content: center; }
@@ -5202,11 +4520,6 @@ body.scroll-lock { position: fixed; width: 100%; }
   .hero h1 { font-size: clamp(2.35rem, 10vw, 3rem); }
   .hero-card, .hero-partners { max-width: 100%; }
 }
-
-/* ── Signature motion (Tahoe refinement pass) ────────────────────────────
-   All effects are transform/opacity/background-position/paint-only on a
-   handful of elements (hero-card + primary CTA + a few cards/panels), and
-   every animated one is disabled under prefers-reduced-motion. */
 
 /* 1) Gradient border-beam — light travels the rim of the hero card + primary CTA. */
 @property --beam-angle {
@@ -5237,18 +4550,12 @@ body.scroll-lock { position: fixed; width: 100%; }
     background: linear-gradient(120deg, color-mix(in srgb, var(--tint, var(--primary)) 55%, transparent), transparent 62%);
   }
 }
-/* Hero card beam is a one-shot entrance accent — freeze after reveal so it doesn't repaint forever. */
+/* One-shot: stops after the reveal. */
 .hero-card.beam.beam-is-settled::before {
   animation: none;
   background: linear-gradient(120deg, color-mix(in srgb, var(--tint, var(--primary)) 55%, transparent), transparent 62%);
 }
 
-/* 2) Panel cursor spotlight — reuses .spec (motion.js sets --px/--py); a larger, softer
-   radial so the highlight tracks smoothly across a whole large panel instead of a small pill.
-   Tint-aware: the spotlight is a tinted white (each section's own --tint) at the same low alpha as
-   the old flat white, so the liquid-glass surface subtly takes on the section's light — copper on
-   services, blue on experience, cyan on skills — instead of a uniform grey highlight everywhere.
-   The nested color-mix keeps the hue while a second mix-with-transparent holds the alpha down. */
 .spec--panel::after {
   background: radial-gradient(38rem 38rem at var(--px,50%) var(--py,0%),
               color-mix(in srgb, color-mix(in srgb, var(--tint, var(--primary)) 34%, #fff) 20%, transparent),
@@ -5258,18 +4565,11 @@ body.scroll-lock { position: fixed; width: 100%; }
   background: radial-gradient(34rem 34rem at var(--px,50%) var(--py,0%),
               rgba(255,255,255,.10), rgba(255,255,255,0) 62%);
 }
-/* 3) Aurora parallax — motion.js writes --aurora-y (body) / --glow-y (#heroGlow) from a
-   throttled rAF scroll handler; the drift keyframes above fold them in (transform-only).
-   motion.js only ever inline-sets the --glow-y *custom property*, never `transform` itself, so the
-   id selector below (0,1,0,0) already outranks .hero__glow's class rule (0,0,1,0) on its own —
-   no !important needed to drop the var(--glow-y) term under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   #heroGlow { transform: translate(-50%, -50%); }
 }
 
-/* 4) Sheen sweep — a diagonal light glides across on hover/focus. Implemented as an extra
-   background-image layer (not a pseudo-element) so it never collides with a component's
-   own ::before/::after film; background-color/box-shadow from the base rule stay intact. */
+/* Sheen is a background layer, so it never collides with ::before or ::after. */
 .sheen {
   background-image: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.5) 50%, transparent 58%);
   background-repeat: no-repeat;
@@ -5300,8 +4600,7 @@ body.scroll-lock { position: fixed; width: 100%; }
     }
   }
 }
-/* .hero-card already layers --grad-soft as a background-image (ambient wash) — combine both
-   layers here instead of letting .sheen's single-layer image replace it. */
+/* Both layers: .sheen alone would replace the wash. */
 .hero-card.sheen {
   background-color: rgba(255, 255, 255, 0.82);
   background-image: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.5) 50%, transparent 58%);
@@ -5312,12 +4611,7 @@ body.scroll-lock { position: fixed; width: 100%; }
   .hero-card.sheen:hover { background-position: 140% 140%; }
 }
 .hero-card.sheen:focus-visible { background-position: 140% 140%; }
-/* .pill-btn-dark/.pill-btn-glass paint their own color via the `background` shorthand, which sets
-   background-image too — .sheen's bare `background-image` (equal specificity, later in source)
-   was fully replacing that gradient instead of layering over it, leaving the button looking blank/
-   white. Same collision already solved above for .hero-card.sheen; two-class selectors here also
-   outrank both single-class rules on specificity, not just source order, so this holds regardless
-   of where .sheen is declared. */
+/* Both layers: .sheen alone would replace the button colour. */
 .pill-btn-dark.sheen {
   background-image:
     linear-gradient(115deg, transparent 38%, rgba(255,255,255,.85) 50%, transparent 62%),
@@ -5404,15 +4698,13 @@ body.scroll-lock { position: fixed; width: 100%; }
   .partner-orb:active { transform: none; }
 }
 
-
 /* Coarse-pointer blur caps — heavy backdrop-filter is costly on phones/tablets. */
 @media (pointer: coarse) {
   .nav-overlay {
     backdrop-filter: blur(20px) saturate(190%);
     -webkit-backdrop-filter: blur(20px) saturate(190%);
   }
-  /* One identical backdrop-filter for BOTH states — any base/scrolled difference in blur, saturate
-     or brightness is a hard step (backdrop-filter never transitions); fill/shadow carry the cross. */
+  /* Same filter in both states: a difference pops. */
   .glass-pill,
   .glass-pill.is-scrolled,
   .editorial-tabs,
@@ -5427,11 +4719,7 @@ body.scroll-lock { position: fixed; width: 100%; }
   }
 }
 
-
-/* ——— Plan 41 Phases 7–8: tap targets, popover width, mobile justify ——— */
-
-/* 44px tap targets — invisible hit-area extension. Parent needs a positioning context
-   (relative, or absolute like .modal-close — do NOT force relative on absolute controls). */
+/* 44px tap targets. The parent must be positioned; do not force relative on absolute controls. */
 .menu-btn,
 .hero-card__arrow,
 .social-link,
@@ -5469,7 +4757,7 @@ body.scroll-lock { position: fixed; width: 100%; }
   overflow: visible;
 }
 
-/* Fixed floats — ::after hit areas use absolute inset on the fixed box (no position:relative override). */
+/* Fixed floats: no position override. */
 .back-to-top::after {
   content: "";
   position: absolute;
@@ -5481,23 +4769,7 @@ body.scroll-lock { position: fixed; width: 100%; }
   .popover__panel { white-space: normal; }
 }
 
-/* Phase 8 — justified experience copy on phones */
-@media (max-width: 767px) {
-  .exp-row__desc,
-  .exp-details__list {
-    text-align: justify;
-    text-justify: inter-word;
-    -webkit-hyphens: auto;
-    hyphens: auto;
-  }
-}
-
-/* ── Liquid layer v2 (doc 56) ───────────────────────────────────────────────────────────────────────────────
-   Inspired by the "glass swells under the finger" feel of onemorethink.dev, kept to what is cheap and universal:
-   a spring press-swell on the few glass controls that had no press feedback. The individual `scale` property
-   composes with each element's own transform (no clobbering) and animates on the compositor; the transition
-   lists below repeat each element's existing one and append `scale`. Browsers without `scale` simply skip it.
-   Motion is off under prefers-reduced-motion. No filters, no backdrop-filter, no JS. */
+/* Press swell (doc 56): `scale` composes with each element's own transform. */
 @media (prefers-reduced-motion: no-preference) {
   .exp-row {
     transition: background 0.5s var(--ease-glass), transform 0.5s var(--ease-glass), scale 0.4s var(--ease-spring);
@@ -5516,8 +4788,6 @@ body.scroll-lock { position: fixed; width: 100%; }
   .back-to-top:active { scale: 0.92; transition-duration: 0.3s, 0.3s, 0.3s, 0.3s, 0.12s; }
 }
 
-/* A touch more body in the frosted backdrop behind the contact modal (fixed, offscreen until opened, so it costs
-   nothing at rest). Falls back to the existing tint when backdrop-filter is unsupported. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .modal-backdrop {
     -webkit-backdrop-filter: blur(22px) saturate(150%);
@@ -5525,11 +4795,7 @@ body.scroll-lock { position: fixed; width: 100%; }
   }
 }
 
-/* Pill label reveal, smoother (doc 56) — desktop pointer path only (the FLIP reveal in motion.js; touch pills and
-   reduced motion keep their own rules). The shell still reflows once, then glides its neighbours with FLIP; what
-   changes is how the label arrives: it is wiped out from the icon's edge (clip-path) with an ease-out-quint, starts
-   a beat earlier, and the open pill swells a few percent (compositor-only `scale`) like glass under the pointer.
-   Closing stays quick (0.18 s) so the row never feels laggy. */
+/* Pill label reveal, desktop pointer only (doc 56). */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .brand-pill {
     --ease-label: cubic-bezier(0.22, 1, 0.36, 1);
@@ -5563,22 +4829,12 @@ body.scroll-lock { position: fixed; width: 100%; }
   }
 }
 
-/* Section heading rhythm — one rule for every section (doc 56). Space after the subtitle was 3–4 rem (48–64 px)
-   before the first block of content; it is now a single token, 1.625–2.5 rem (26–40 px), the title → subtitle gap is
-   0.75–1.125 rem (12–18 px), and the first block's own small top margins are neutralised so every section reads the same.
-   Hierarchy: section gap > subtitle → content > title → subtitle. */
+/* Section heading rhythm (doc 56). */
 :root { --sec-head-gap: clamp(1.625rem, 1.3rem + 1.1vw, 2.5rem); }   /* subtitle → first block */
 .sec .sec-sub { margin-top: var(--sec-title-gap); margin-bottom: var(--sec-head-gap); }
 .sec .sec-sub + * { margin-top: 0; }
 
-/* Uniform section spacing — ONE rule for the whole page (doc 56).
-   Content-to-content distance between any two sections is exactly --sec-gap. Several sections use
-   `content-visibility: auto` (above), which implies paint containment: it clips anything that paints outside the
-   section box, and the cards' soft drop shadows reach ~80 px below them. So each section keeps --sec-bleed of padding
-   inside its box purely as paint room, and a negative margin gives that room back to the layout:
-       margin-top = --sec-gap − 2 × --sec-bleed   (the bleed of this section and of the previous one).
-   The transparent bleed zones overlap neighbouring sections' edges, so they ignore the pointer (children opt back in).
-   Tune the rhythm with --sec-gap / --sec-head-gap / --sec-title-gap only. */
+/* Section spacing (doc 56): --sec-bleed is paint room for shadows, which content-visibility would clip; the negative margin gives it back. Tune only the --sec-* tokens. */
 :root {
   --sec-gap: clamp(3rem, 2.4rem + 1.6vw, 4.75rem);     /* section → section */
   --sec-bleed: 5rem;                                    /* paint room for shadows, inside each section box */
@@ -5591,28 +4847,52 @@ main > .sec {
 }
 main > .sec > * { pointer-events: auto; }
 #home + .sec { margin-top: calc(var(--sec-gap) - var(--sec-bleed)); }   /* hero has no bleed */
-main { padding-bottom: calc(var(--sec-gap) - var(--sec-bleed)); }        /* last section → footer */
-/* The Create Band strip carried its own 2.25–3.25 rem vertical padding (room for tile lift/glow), which made the gaps
-   around it larger than every other boundary. Tiles are overflow-visible, so the shadow room is not needed. */
+/* The drift layers behind the sections are wider than the page. Safari 17 and older have no content-visibility to clip them. */
+main { overflow-x: clip; padding-bottom: calc(var(--sec-gap) - var(--sec-bleed)); }        /* last section → footer */
 main > .sec > .create-band { padding-block: 0; }
 
-/* Spam honeypot (docs/aidlc/57): off-screen so humans never see or focus it; bots that fill every input trip it. */
+/* Spam honeypot (doc 57): off-screen, bots fill it. */
 .hp-field { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
-/* macOS continuous ("squircle") corners where the browser supports them (Chrome 139+; elsewhere the
-   plain circular border-radius above stays). Same radii, no layout change, no runtime cost. Pseudo-elements
-   that copy the panel's radius with `inherit` must copy the corner shape too, or their gloss would clip to a
-   circular corner and show a sliver at the squircle edge. */
+/* Everything on the card radii (--smooth) is a squircle; pseudo-elements that inherit the radius need the shape too. */
 @supports (corner-shape: squircle) {
-  .glass-panel, .glass-card, .hero-card, .modal-panel { corner-shape: squircle; }
-  .hero-card__inner, .hero-card__body { corner-shape: squircle; }
-  .glass-panel::before, .glass-panel::after, .glass-card::before, .hero-card::after, .modal-panel::before, .modal-panel::after { corner-shape: inherit; }
+  .glass-panel, .glass-card, .hero-card, .hero-card__inner, .hero-card__body, .modal-panel, .loader, .hero,
+  .editorial-panel, .editorial-row__link, .editorial-more, .service-row, .stats-panel, .exp-row, .site-footer { corner-shape: squircle; }
+  .glass-panel::before, .glass-panel::after, .glass-card::before, .hero-card::after, .modal-panel::before, .modal-panel::after,
+  .beam::before, .beam::after, .spec::before, .spec::after { corner-shape: inherit; }
 }
 
-/* The `hidden` attribute always wins over a component's own display value (islands toggle it instead of inline styles). */
+.lens-defs { position: absolute; }
+
+/* html.lens is set by lens.ts where the browser can bend a backdrop. */
+.lens .nav-desktop .nav-desktop__pill, .lens .editorial-tabs .editorial-tabs__lens,
+.lens .nav-desktop:is(:hover, :focus-within) .nav-desktop__pill, .lens .editorial-tabs:is(:hover, :focus-within) .editorial-tabs__lens {
+  z-index: 2;
+  background: radial-gradient(130% 150% at 30% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 58%, rgba(255,255,255,.22));
+  -webkit-backdrop-filter: url(#lens-tab) saturate(1.25) brightness(1.04);
+  backdrop-filter: url(#lens-tab) saturate(1.25) brightness(1.04);
+}
+.lens .modal-backdrop { background: rgba(17,17,17,.36); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lens .modal-panel {
+  background: linear-gradient(165deg, rgba(255,255,255,.76), rgba(255,255,255,.56) 46%, rgba(255,255,255,.7));
+  -webkit-backdrop-filter: blur(10px) saturate(180%) url(#lens-sheet);
+  backdrop-filter: blur(10px) saturate(180%) url(#lens-sheet);
+}
+/* Solid surfaces for people who ask for less glass or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-pill, .glass-pill.is-scrolled, .modal-panel, .editorial-tabs, .editorial-search__orb, .editorial-more__link {
+    background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .nav-desktop__pill, .editorial-tabs__lens { background: color-mix(in srgb, var(--accent) 12%, #fff); }
+}
+@media (prefers-contrast: more) {
+  .glass-panel, .glass-card, .hero-card, .modal-panel, .glass-pill, .editorial-tabs, .editorial-search__orb, .editorial-more__link { outline: 1px solid rgba(17,17,17,.6); outline-offset: -1px; }
+}
+
+/* `hidden` beats a component's own display value. */
 [hidden] { display: none !important; }
 
-/* Position indices as plain CSS (no inline style attributes): the stagger / entrance delays read these. */
+/* Stagger indices, in place of inline styles. */
 .editorial-list > .editorial-row:nth-child(1) { --row-i: 0; }
 .editorial-list > .editorial-row:nth-child(2) { --row-i: 1; }
 .editorial-list > .editorial-row:nth-child(3) { --row-i: 2; }
@@ -5650,7 +4930,7 @@ main > .sec > .create-band { padding-block: 0; }
 .nav-overlay ul > li:nth-child(11) > .nav-overlay__item { --stagger-i: 10; }
 .nav-overlay ul > li:nth-child(12) > .nav-overlay__item { --stagger-i: 11; }
 
-/* Marker watched by the back-to-top island (src/islands/BackToTop.tsx): as tall as the reveal distance, never painted. */
+/* Watched by BackToTop.tsx: as tall as the reveal distance, never painted. */
 .back-to-top-marker {
   position: absolute;
   top: 0;
@@ -5659,4 +4939,26 @@ main > .sec > .create-band { padding-block: 0; }
   height: var(--reveal-after, 600px);
   opacity: 0;
   pointer-events: none;
+}
+
+/* On a phone the copy covers the face, so the pool is lighter and fades out sooner. */
+@media (max-width: 640px) {
+  .hero__copy::before {
+    inset: -3rem -1.25rem; filter: none;
+    background: radial-gradient(closest-side, rgba(242,244,248,.9), rgba(242,244,248,.74) 58%, transparent);
+  }
+}
+
+/* Fingers need 44px. Mouse sizes stay as designed. */
+@media (pointer: coarse) {
+  .menu-btn { min-height: 2.75rem; }
+  .partner-orb { width: 2.75rem; height: 2.75rem; }
+  .hero-card__arrow::after { inset: -0.5rem -0.2rem; }
+  .brand-btn, .skills-flat__toggle, .editorial-more__link { min-height: 2.75rem; }
+  .editorial-tabs__btn { min-height: 2.75rem; }
+  .editorial-search { --editorial-orb-size: 2.75rem; }
+  .social-link { width: 2.75rem; height: 2.75rem; }
+  .site-footer__links { gap: 0; }
+  .site-footer__links > li { padding-block: 0; }
+  .site-footer li a, .site-footer li button, .site-footer__static-row { min-height: 2.75rem; }
 }
